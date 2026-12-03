@@ -111,10 +111,7 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
                         <Grid>
                             <Border x:Name="ComboChrome" Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="8"/>
-                            <ContentPresenter Margin="12,0,38,0" VerticalAlignment="Center"
-                                              HorizontalAlignment="Left" IsHitTestVisible="False"
-                                              Content="{TemplateBinding SelectionBoxItem}"/>
-                            <ToggleButton x:Name="DropDownToggle" Width="36" HorizontalAlignment="Right"
+                            <ToggleButton x:Name="DropDownToggle" HorizontalAlignment="Stretch"
                                           Focusable="False" Background="Transparent" BorderThickness="0"
                                           ClickMode="Press"
                                           IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
@@ -123,18 +120,24 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
                                         <Border Background="Transparent">
                                             <Path Data="M 0 0 L 4 4 L 8 0 Z" Width="8" Height="4"
                                                   Fill="#8FA7B8" Stretch="Fill"
-                                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                  HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                  Margin="0,0,14,0"/>
                                         </Border>
                                     </ControlTemplate>
                                 </ToggleButton.Template>
                             </ToggleButton>
+                            <ContentPresenter Margin="12,0,38,0" VerticalAlignment="Center"
+                                              HorizontalAlignment="Left" IsHitTestVisible="False"
+                                              Content="{TemplateBinding SelectionBoxItem}"/>
                             <Popup x:Name="PART_Popup" Placement="Bottom"
                                    IsOpen="{TemplateBinding IsDropDownOpen}"
                                    AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
                                 <Border Background="#152535" BorderBrush="#31485B" BorderThickness="1"
                                         CornerRadius="8" Margin="0,5,0,0"
                                         MinWidth="{TemplateBinding ActualWidth}">
-                                    <ScrollViewer MaxHeight="240" SnapsToDevicePixels="True">
+                                    <ScrollViewer MaxHeight="240" SnapsToDevicePixels="True"
+                                                  VerticalScrollBarVisibility="Hidden"
+                                                  HorizontalScrollBarVisibility="Disabled">
                                         <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
                                     </ScrollViewer>
                                 </Border>
@@ -249,7 +252,7 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
                     <Button x:Name="RefreshButton" Content="Обновить" Style="{StaticResource SubtleButton}" Margin="10,0,0,0"/>
                 </StackPanel>
             </Grid>
-            <ScrollViewer x:Name="MainScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ScrollViewer x:Name="MainScroll" Grid.Row="1" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel x:Name="ContentStack">
                     <Border Background="#122534" BorderBrush="#254253" BorderThickness="1" CornerRadius="18" Padding="22" Margin="0,0,0,17">
                         <Grid>
@@ -381,7 +384,7 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
                                 <Button x:Name="ClearLogButton" Content="Очистить" Style="{StaticResource SubtleButton}" Padding="9,5" Margin="12,-4,0,0"/>
                             </StackPanel>
                             <ListBox x:Name="LogList" Background="#0D1822" BorderThickness="0" Foreground="#B6C7D4" FontSize="11"
-                                     Padding="10" MaxHeight="190" ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                     Padding="10" MaxHeight="190" ScrollViewer.VerticalScrollBarVisibility="Hidden" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="{x:Type ListBoxItem}">
                                         <Setter Property="Padding" Value="3,4"/>
