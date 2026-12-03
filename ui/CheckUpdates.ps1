@@ -60,7 +60,7 @@ if (-not (Test-Path -LiteralPath $directory)) {
 }
 $tempPath = $ResultPath + '.tmp'
 $json = ConvertTo-Json -InputObject $result -Depth 4 -Compress
-[IO.File]::WriteAllText($tempPath, $json, (New-Object System.Text.UTF8Encoding($false)))
+[IO.File]::WriteAllText($tempPath, $json, ([System.Text.UTF8Encoding]::new($false)))
 Move-Item -LiteralPath $tempPath -Destination $ResultPath -Force
 
 if ($result.Ok) { exit 0 }
