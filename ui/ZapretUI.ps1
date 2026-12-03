@@ -661,19 +661,19 @@ public static class ZapretTrayNative {
 "@
     }
 
-    $bitmap = New-Object System.Drawing.Bitmap(32, 32)
+    $bitmap = [System.Drawing.Bitmap]::new(32, 32)
     $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
     $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
     $graphics.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
 
-    $background = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(21,59,66))
-    $foreground = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(105,224,211))
-    $font = New-Object System.Drawing.Font('Segoe UI', 19, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
-    $format = New-Object System.Drawing.StringFormat
+    $background = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(21,59,66))
+    $foreground = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(105,224,211))
+    $font = [System.Drawing.Font]::new('Segoe UI', 19, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+    $format = [System.Drawing.StringFormat]::new()
     $format.Alignment = [System.Drawing.StringAlignment]::Center
     $format.LineAlignment = [System.Drawing.StringAlignment]::Center
     $graphics.FillEllipse($background, 1, 1, 30, 30)
-    $graphics.DrawString('Z', $font, $foreground, (New-Object System.Drawing.RectangleF(0,0,32,32)), $format)
+    $graphics.DrawString('Z', $font, $foreground, [System.Drawing.RectangleF]::new(0,0,32,32), $format)
 
     $iconHandle = $bitmap.GetHicon()
     $trayIconImage = [System.Drawing.Icon]::FromHandle($iconHandle).Clone()
