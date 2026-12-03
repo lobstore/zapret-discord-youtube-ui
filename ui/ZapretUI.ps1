@@ -33,6 +33,33 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
     exit
 }
 
+
+# Only one elevated UI process may run per interactive Windows session.
+$script:InstanceMutex = $null
+$createdNewInstanceMutex = $false
+try {
+    $script:InstanceMutex = [System.Threading.Mutex]::new($true, 'Local\ZapretControlCenter', [ref]$createdNewInstanceMutex)
+    if (-not $createdNewInstanceMutex) {
+        $script:InstanceMutex.Dispose()
+        $script:InstanceMutex = $null
+        [System.Windows.Forms.MessageBox]::Show(
+            'Zapret Control уже запущен. Второй экземпляр приложения не будет открыт.',
+            'Zapret Control',
+            [System.Windows.Forms.MessageBoxButtons]::OK,
+            [System.Windows.Forms.MessageBoxIcon]::Information
+        ) | Out-Null
+        exit 0
+    }
+} catch {
+    [System.Windows.Forms.MessageBox]::Show(
+        ('Не удалось проверить, запущен ли другой экземпляр приложения: ' + $_.Exception.Message),
+        'Zapret Control',
+        [System.Windows.Forms.MessageBoxButtons]::OK,
+        [System.Windows.Forms.MessageBoxIcon]::Error
+    ) | Out-Null
+    exit 1
+}
+
 Add-Type -AssemblyName PresentationFramework
 Add-Type -AssemblyName PresentationCore
 Add-Type -AssemblyName WindowsBase
@@ -49,13 +76,67 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Zapret Control" Height="850" Width="1280" MinHeight="720" MinWidth="1040"
-        WindowStartupLocation="CenterScreen" Background="#0A111A" Foreground="#EAF2F8"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource Color0A111A}" Foreground="{DynamicResource ColorEAF2F8}"
         FontFamily="Segoe UI" ResizeMode="CanResize">
     <Window.Resources>
+        <SolidColorBrush x:Key="Color0A111A" Color="#0A111A"/>
+        <SolidColorBrush x:Key="Color0D1822" Color="#0D1822"/>
+        <SolidColorBrush x:Key="Color0E1925" Color="#0E1925"/>
+        <SolidColorBrush x:Key="Color111E2A" Color="#111E2A"/>
+        <SolidColorBrush x:Key="Color122130" Color="#122130"/>
+        <SolidColorBrush x:Key="Color122332" Color="#122332"/>
+        <SolidColorBrush x:Key="Color122534" Color="#122534"/>
+        <SolidColorBrush x:Key="Color152535" Color="#152535"/>
+        <SolidColorBrush x:Key="Color153B42" Color="#153B42"/>
+        <SolidColorBrush x:Key="Color17313A" Color="#17313A"/>
+        <SolidColorBrush x:Key="Color1A827F" Color="#1A827F"/>
+        <SolidColorBrush x:Key="Color1B2C3B" Color="#1B2C3B"/>
+        <SolidColorBrush x:Key="Color1D2D3D" Color="#1D2D3D"/>
+        <SolidColorBrush x:Key="Color203243" Color="#203243"/>
+        <SolidColorBrush x:Key="Color203D50" Color="#203D50"/>
+        <SolidColorBrush x:Key="Color223647" Color="#223647"/>
+        <SolidColorBrush x:Key="Color23384A" Color="#23384A"/>
+        <SolidColorBrush x:Key="Color254253" Color="#254253"/>
+        <SolidColorBrush x:Key="Color25535A" Color="#25535A"/>
+        <SolidColorBrush x:Key="Color263340" Color="#263340"/>
+        <SolidColorBrush x:Key="Color27A9A1" Color="#27A9A1"/>
+        <SolidColorBrush x:Key="Color2C4255" Color="#2C4255"/>
+        <SolidColorBrush x:Key="Color31485B" Color="#31485B"/>
+        <SolidColorBrush x:Key="Color42252B" Color="#42252B"/>
+        <SolidColorBrush x:Key="Color42BDB2" Color="#42BDB2"/>
+        <SolidColorBrush x:Key="Color4C7887" Color="#4C7887"/>
+        <SolidColorBrush x:Key="Color5F7487" Color="#5F7487"/>
+        <SolidColorBrush x:Key="Color61788D" Color="#61788D"/>
+        <SolidColorBrush x:Key="Color64798B" Color="#64798B"/>
+        <SolidColorBrush x:Key="Color68CFC4" Color="#68CFC4"/>
+        <SolidColorBrush x:Key="Color69E0D3" Color="#69E0D3"/>
+        <SolidColorBrush x:Key="Color6E3840" Color="#6E3840"/>
+        <SolidColorBrush x:Key="Color6F879B" Color="#6F879B"/>
+        <SolidColorBrush x:Key="Color71899D" Color="#71899D"/>
+        <SolidColorBrush x:Key="Color7590A5" Color="#7590A5"/>
+        <SolidColorBrush x:Key="Color7C9AAE" Color="#7C9AAE"/>
+        <SolidColorBrush x:Key="Color8095A8" Color="#8095A8"/>
+        <SolidColorBrush x:Key="Color8297A9" Color="#8297A9"/>
+        <SolidColorBrush x:Key="Color8299AC" Color="#8299AC"/>
+        <SolidColorBrush x:Key="Color8FA7B8" Color="#8FA7B8"/>
+        <SolidColorBrush x:Key="Color8FE0D5" Color="#8FE0D5"/>
+        <SolidColorBrush x:Key="Color9BB0C0" Color="#9BB0C0"/>
+        <SolidColorBrush x:Key="ColorB6C7D4" Color="#B6C7D4"/>
+        <SolidColorBrush x:Key="ColorB8C8D6" Color="#B8C8D6"/>
+        <SolidColorBrush x:Key="ColorC5A978" Color="#C5A978"/>
+        <SolidColorBrush x:Key="ColorD6E0E8" Color="#D6E0E8"/>
+        <SolidColorBrush x:Key="ColorDCE6ED" Color="#DCE6ED"/>
+        <SolidColorBrush x:Key="ColorDDE7EE" Color="#DDE7EE"/>
+        <SolidColorBrush x:Key="ColorE3B76A" Color="#E3B76A"/>
+        <SolidColorBrush x:Key="ColorEAF2F8" Color="#EAF2F8"/>
+        <SolidColorBrush x:Key="ColorF1F6FA" Color="#F1F6FA"/>
+        <SolidColorBrush x:Key="ColorF2F6FA" Color="#F2F6FA"/>
+        <SolidColorBrush x:Key="ColorF3F7FA" Color="#F3F7FA"/>
+        <SolidColorBrush x:Key="ColorFFFFFF" Color="#FFFFFF"/>
         <Style TargetType="{x:Type Button}">
-            <Setter Property="Foreground" Value="#EAF2F8"/>
-            <Setter Property="Background" Value="#1B2C3B"/>
-            <Setter Property="BorderBrush" Value="#2C4255"/>
+            <Setter Property="Foreground" Value="{DynamicResource ColorEAF2F8}"/>
+            <Setter Property="Background" Value="{DynamicResource Color1B2C3B}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Color2C4255}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="14,10"/>
             <Setter Property="FontSize" Value="13"/>
@@ -88,19 +169,19 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
             </Setter>
         </Style>
         <Style x:Key="PrimaryButton" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Background" Value="#1A827F"/>
-            <Setter Property="BorderBrush" Value="#27A9A1"/>
-            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="Background" Value="{DynamicResource Color1A827F}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Color27A9A1}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ColorFFFFFF}"/>
         </Style>
         <Style x:Key="SubtleButton" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Background" Value="#122130"/>
-            <Setter Property="BorderBrush" Value="#23384A"/>
-            <Setter Property="Foreground" Value="#B8C8D6"/>
+            <Setter Property="Background" Value="{DynamicResource Color122130}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Color23384A}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ColorB8C8D6}"/>
         </Style>
         <Style TargetType="{x:Type ComboBox}">
-            <Setter Property="Foreground" Value="#EAF2F8"/>
-            <Setter Property="Background" Value="#152535"/>
-            <Setter Property="BorderBrush" Value="#31485B"/>
+            <Setter Property="Foreground" Value="{DynamicResource ColorEAF2F8}"/>
+            <Setter Property="Background" Value="{DynamicResource Color152535}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Color31485B}"/>
             <Setter Property="Padding" Value="9,7"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="MinHeight" Value="38"/>
@@ -119,7 +200,7 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
                                     <ControlTemplate TargetType="{x:Type ToggleButton}">
                                         <Border Background="Transparent">
                                             <Path Data="M 0 0 L 4 4 L 8 0 Z" Width="8" Height="4"
-                                                  Fill="#8FA7B8" Stretch="Fill"
+                                                  Fill="{DynamicResource Color8FA7B8}" Stretch="Fill"
                                                   HorizontalAlignment="Right" VerticalAlignment="Center"
                                                   Margin="0,0,14,0"/>
                                         </Border>
@@ -132,7 +213,7 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
                             <Popup x:Name="PART_Popup" Placement="Bottom"
                                    IsOpen="{TemplateBinding IsDropDownOpen}"
                                    AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
-                                <Border Background="#152535" BorderBrush="#31485B" BorderThickness="1"
+                                <Border Background="{DynamicResource Color152535}" BorderBrush="{DynamicResource Color31485B}" BorderThickness="1"
                                         CornerRadius="8" Margin="0,5,0,0"
                                         MinWidth="{TemplateBinding ActualWidth}">
                                     <ScrollViewer MaxHeight="240" SnapsToDevicePixels="True"
@@ -145,10 +226,10 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ComboChrome" Property="BorderBrush" Value="#4C7887"/>
+                                <Setter TargetName="ComboChrome" Property="BorderBrush" Value="{DynamicResource Color4C7887}"/>
                             </Trigger>
                             <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                                <Setter TargetName="ComboChrome" Property="BorderBrush" Value="#42BDB2"/>
+                                <Setter TargetName="ComboChrome" Property="BorderBrush" Value="{DynamicResource Color42BDB2}"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="ComboChrome" Property="Opacity" Value="0.45"/>
@@ -159,8 +240,8 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
             </Setter>
         </Style>
         <Style TargetType="{x:Type ComboBoxItem}">
-            <Setter Property="Foreground" Value="#EAF2F8"/>
-            <Setter Property="Background" Value="#152535"/>
+            <Setter Property="Foreground" Value="{DynamicResource ColorEAF2F8}"/>
+            <Setter Property="Background" Value="{DynamicResource Color152535}"/>
             <Setter Property="Padding" Value="10,8"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="Template">
@@ -173,10 +254,10 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsHighlighted" Value="True">
-                                <Setter TargetName="ItemChrome" Property="Background" Value="#203D50"/>
+                                <Setter TargetName="ItemChrome" Property="Background" Value="{DynamicResource Color203D50}"/>
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="ItemChrome" Property="Background" Value="#1A827F"/>
+                                <Setter TargetName="ItemChrome" Property="Background" Value="{DynamicResource Color1A827F}"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="ItemChrome" Property="Opacity" Value="0.45"/>
@@ -192,38 +273,38 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
             <ColumnDefinition Width="238"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
-        <Border Grid.Column="0" Background="#0E1925" BorderBrush="#1D2D3D" BorderThickness="0,0,1,0">
+        <Border Grid.Column="0" Background="{DynamicResource Color0E1925}" BorderBrush="{DynamicResource Color1D2D3D}" BorderThickness="0,0,1,0">
             <DockPanel Margin="22,26,22,22">
                 <StackPanel DockPanel.Dock="Top">
                     <StackPanel Orientation="Horizontal" Margin="2,2,0,30">
-                        <Border Width="38" Height="38" CornerRadius="12" Background="#153B42" VerticalAlignment="Center">
-                            <TextBlock Text="Z" Foreground="#69E0D3" FontSize="23" FontWeight="Bold"
+                        <Border Width="38" Height="38" CornerRadius="12" Background="{DynamicResource Color153B42}" VerticalAlignment="Center">
+                            <TextBlock Text="Z" Foreground="{DynamicResource Color69E0D3}" FontSize="23" FontWeight="Bold"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="ZAPRET" FontSize="17" FontWeight="Bold" Foreground="#F1F6FA"/>
-                            <TextBlock Text="CONTROL CENTER" FontSize="9" Foreground="#6F879B" FontWeight="SemiBold"/>
+                            <TextBlock Text="ZAPRET" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource ColorF1F6FA}"/>
+                            <TextBlock Text="CONTROL CENTER" FontSize="9" Foreground="{DynamicResource Color6F879B}" FontWeight="SemiBold"/>
                         </StackPanel>
                     </StackPanel>
-                    <TextBlock Text="РАЗДЕЛЫ" FontSize="10" FontWeight="Bold" Foreground="#61788D" Margin="4,0,0,12"/>
-                    <Button x:Name="NavHome" Content="Обзор" ToolTip="Сводка состояния Zapret, выбор стратегии и основные действия." HorizontalContentAlignment="Left" Background="#17313A" BorderBrush="#25535A" Margin="0,0,0,7"/>
+                    <TextBlock Text="РАЗДЕЛЫ" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource Color61788D}" Margin="4,0,0,12"/>
+                    <Button x:Name="NavHome" Content="Обзор" ToolTip="Сводка состояния Zapret, выбор стратегии и основные действия." HorizontalContentAlignment="Left" Background="{DynamicResource Color17313A}" BorderBrush="{DynamicResource Color25535A}" Margin="0,0,0,7"/>
                     <Button x:Name="NavSettings" Content="Настройки" ToolTip="Перейти к фильтрам, обновлениям и параметрам автозапуска." HorizontalContentAlignment="Left" Style="{StaticResource SubtleButton}" Margin="0,0,0,7"/>
                     <Button x:Name="NavLogs" Content="Журнал событий" ToolTip="История действий приложения, проверок и ошибок." HorizontalContentAlignment="Left" Style="{StaticResource SubtleButton}" Margin="0,0,0,7"/>
-                    <Border Height="1" Background="#203243" Margin="0,22,0,20"/>
-                    <TextBlock Text="БЫСТРЫЕ ДЕЙСТВИЯ" FontSize="10" FontWeight="Bold" Foreground="#61788D" Margin="4,0,0,12"/>
+                    <Border Height="1" Background="{DynamicResource Color203243}" Margin="0,22,0,20"/>
+                    <TextBlock Text="БЫСТРЫЕ ДЕЙСТВИЯ" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource Color61788D}" Margin="4,0,0,12"/>
                     <Button x:Name="SidebarService" Content="Открыть service.bat" ToolTip="Открыть штатное меню проекта: установка и удаление службы, обслуживание и другие команды." HorizontalContentAlignment="Left" Style="{StaticResource SubtleButton}" Margin="0,0,0,7"/>
                     <Button x:Name="SidebarFolder" Content="Папка Zapret" ToolTip="Открыть папку проекта в Проводнике Windows." HorizontalContentAlignment="Left" Style="{StaticResource SubtleButton}" Margin="0,0,0,7"/>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Bottom">
-                    <Border Background="#122332" CornerRadius="12" Padding="12" Margin="0,0,0,12">
+                    <Border Background="{DynamicResource Color122332}" CornerRadius="12" Padding="12" Margin="0,0,0,12">
                         <StackPanel>
-                            <TextBlock Text="ПРАВА ДОСТУПА" FontSize="9" Foreground="#71899D" FontWeight="Bold"/>
-                            <TextBlock Text="Администратор" FontSize="13" Foreground="#8FE0D5" FontWeight="SemiBold" Margin="0,5,0,0"/>
-                            <TextBlock Text="Нужны для управления службой и драйвером" FontSize="10" Foreground="#8297A9" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                            <TextBlock Text="ПРАВА ДОСТУПА" FontSize="9" Foreground="{DynamicResource Color71899D}" FontWeight="Bold"/>
+                            <TextBlock Text="Администратор" FontSize="13" Foreground="{DynamicResource Color8FE0D5}" FontWeight="SemiBold" Margin="0,5,0,0"/>
+                            <TextBlock Text="Нужны для управления службой и драйвером" FontSize="10" Foreground="{DynamicResource Color8297A9}" TextWrapping="Wrap" Margin="0,3,0,0"/>
                         </StackPanel>
                     </Border>
-                    <TextBlock Text="UI для Flowseal Zapret" FontSize="10" Foreground="#64798B"/>
-                    <TextBlock Text="Работает поверх штатных скриптов" FontSize="10" Foreground="#64798B" Margin="0,3,0,0"/>
+                    <TextBlock Text="UI для Flowseal Zapret" FontSize="10" Foreground="{DynamicResource Color64798B}"/>
+                    <TextBlock Text="Работает поверх штатных скриптов" FontSize="10" Foreground="{DynamicResource Color64798B}" Margin="0,3,0,0"/>
                 </StackPanel>
             </DockPanel>
         </Border>
@@ -238,15 +319,15 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel>
-                    <TextBlock Text="ПАНЕЛЬ УПРАВЛЕНИЯ" FontSize="10" FontWeight="Bold" Foreground="#68CFC4"/>
-                    <TextBlock Text="Управление Zapret" FontSize="27" FontWeight="Bold" Foreground="#F2F6FA" Margin="0,4,0,0"/>
-                    <TextBlock Text="Статус, стратегии и параметры сетевого фильтра" FontSize="12" Foreground="#8095A8" Margin="0,4,0,0"/>
+                    <TextBlock x:Name="PageEyebrow" Text="ПАНЕЛЬ УПРАВЛЕНИЯ" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource Color68CFC4}"/>
+                    <TextBlock x:Name="PageTitle" Text="Обзор" FontSize="27" FontWeight="Bold" Foreground="{DynamicResource ColorF2F6FA}" Margin="0,4,0,0"/>
+                    <TextBlock x:Name="PageDescription" Text="Текущее состояние Zapret и управление стратегией" FontSize="12" Foreground="{DynamicResource Color8095A8}" Margin="0,4,0,0"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border x:Name="HeaderStatus" Background="#263340" CornerRadius="18" Padding="13,8" VerticalAlignment="Center">
+                    <Border x:Name="HeaderStatus" Background="{DynamicResource Color263340}" CornerRadius="18" Padding="13,8" VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal">
-                            <Ellipse x:Name="HeaderDot" Width="7" Height="7" Fill="#E3B76A" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="HeaderStatusText" Text="Проверка..." FontSize="11" FontWeight="SemiBold" Foreground="#D6E0E8"/>
+                            <Ellipse x:Name="HeaderDot" Width="7" Height="7" Fill="{DynamicResource ColorE3B76A}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="HeaderStatusText" Text="Проверка..." FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource ColorD6E0E8}"/>
                         </StackPanel>
                     </Border>
                     <Button x:Name="RefreshButton" Content="Обновить" ToolTip="Повторно проверить состояние службы zapret, процесса winws2.exe и драйвера WinDivert." Style="{StaticResource SubtleButton}" Margin="10,0,0,0"/>
@@ -254,76 +335,76 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
             </Grid>
             <ScrollViewer x:Name="MainScroll" Grid.Row="1" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel x:Name="ContentStack">
-                    <Border Background="#122534" BorderBrush="#254253" BorderThickness="1" CornerRadius="18" Padding="22" Margin="0,0,0,17">
+                    <Border x:Name="StatusCard" Background="{DynamicResource Color122534}" BorderBrush="{DynamicResource Color254253}" BorderThickness="1" CornerRadius="18" Padding="22" Margin="0,0,0,17">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="СОСТОЯНИЕ СИСТЕМЫ" Foreground="#7C9AAE" FontSize="10" FontWeight="Bold"/>
-                                <TextBlock x:Name="StatusHeadline" Text="Проверяем состояние..." Foreground="#F3F7FA" FontSize="23" FontWeight="Bold" Margin="0,8,0,0"/>
-                                <TextBlock x:Name="StatusDescription" Text="Получаем сведения о службе и процессе winws2.exe" Foreground="#9BB0C0" FontSize="12" Margin="0,5,20,0" TextWrapping="Wrap"/>
+                                <TextBlock Text="СОСТОЯНИЕ СИСТЕМЫ" Foreground="{DynamicResource Color7C9AAE}" FontSize="10" FontWeight="Bold"/>
+                                <TextBlock x:Name="StatusHeadline" Text="Проверяем состояние..." Foreground="{DynamicResource ColorF3F7FA}" FontSize="23" FontWeight="Bold" Margin="0,8,0,0"/>
+                                <TextBlock x:Name="StatusDescription" Text="Получаем сведения о службе и процессе winws2.exe" Foreground="{DynamicResource Color9BB0C0}" FontSize="12" Margin="0,5,20,0" TextWrapping="Wrap"/>
                             </StackPanel>
-                            <Border Grid.Column="1" x:Name="StatusTag" Background="#263340" CornerRadius="12" Padding="15,10" VerticalAlignment="Center">
-                                <TextBlock x:Name="StatusTagText" Text="ОЖИДАНИЕ" Foreground="#DDE7EE" FontSize="10" FontWeight="Bold"/>
+                            <Border Grid.Column="1" x:Name="StatusTag" Background="{DynamicResource Color263340}" CornerRadius="12" Padding="15,10" VerticalAlignment="Center">
+                                <TextBlock x:Name="StatusTagText" Text="ОЖИДАНИЕ" Foreground="{DynamicResource ColorDDE7EE}" FontSize="10" FontWeight="Bold"/>
                             </Border>
                         </Grid>
                     </Border>
-                    <Grid Margin="0,0,0,17">
+                    <Grid x:Name="MetricsGrid" Margin="0,0,0,17">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <Border Grid.Column="0" Background="#111E2A" BorderBrush="#223647" BorderThickness="1" CornerRadius="13" Padding="15" Margin="0,0,8,0">
+                        <Border Grid.Column="0" Background="{DynamicResource Color111E2A}" BorderBrush="{DynamicResource Color223647}" BorderThickness="1" CornerRadius="13" Padding="15" Margin="0,0,8,0">
                             <StackPanel>
-                                <TextBlock Text="СЛУЖБА ZAPRET" Foreground="#71899D" FontSize="9" FontWeight="Bold"/>
-                                <TextBlock x:Name="ServiceValue" Text="—" Foreground="#EAF2F8" FontSize="16" FontWeight="SemiBold" Margin="0,7,0,0"/>
+                                <TextBlock Text="СЛУЖБА ZAPRET" Foreground="{DynamicResource Color71899D}" FontSize="9" FontWeight="Bold"/>
+                                <TextBlock x:Name="ServiceValue" Text="—" Foreground="{DynamicResource ColorEAF2F8}" FontSize="16" FontWeight="SemiBold" Margin="0,7,0,0"/>
                             </StackPanel>
                         </Border>
-                        <Border Grid.Column="1" Background="#111E2A" BorderBrush="#223647" BorderThickness="1" CornerRadius="13" Padding="15" Margin="4,0">
+                        <Border Grid.Column="1" Background="{DynamicResource Color111E2A}" BorderBrush="{DynamicResource Color223647}" BorderThickness="1" CornerRadius="13" Padding="15" Margin="4,0">
                             <StackPanel>
-                                <TextBlock Text="WINWS2.EXE" Foreground="#71899D" FontSize="9" FontWeight="Bold"/>
-                                <TextBlock x:Name="ProcessValue" Text="—" Foreground="#EAF2F8" FontSize="16" FontWeight="SemiBold" Margin="0,7,0,0"/>
+                                <TextBlock Text="WINWS2.EXE" Foreground="{DynamicResource Color71899D}" FontSize="9" FontWeight="Bold"/>
+                                <TextBlock x:Name="ProcessValue" Text="—" Foreground="{DynamicResource ColorEAF2F8}" FontSize="16" FontWeight="SemiBold" Margin="0,7,0,0"/>
                             </StackPanel>
                         </Border>
-                        <Border Grid.Column="2" Background="#111E2A" BorderBrush="#223647" BorderThickness="1" CornerRadius="13" Padding="15" Margin="4,0">
+                        <Border Grid.Column="2" Background="{DynamicResource Color111E2A}" BorderBrush="{DynamicResource Color223647}" BorderThickness="1" CornerRadius="13" Padding="15" Margin="4,0">
                             <StackPanel>
-                                <TextBlock Text="WINDIVERT" Foreground="#71899D" FontSize="9" FontWeight="Bold"/>
-                                <TextBlock x:Name="DriverValue" Text="—" Foreground="#EAF2F8" FontSize="16" FontWeight="SemiBold" Margin="0,7,0,0"/>
+                                <TextBlock Text="WINDIVERT" Foreground="{DynamicResource Color71899D}" FontSize="9" FontWeight="Bold"/>
+                                <TextBlock x:Name="DriverValue" Text="—" Foreground="{DynamicResource ColorEAF2F8}" FontSize="16" FontWeight="SemiBold" Margin="0,7,0,0"/>
                             </StackPanel>
                         </Border>
-                        <Border Grid.Column="3" Background="#111E2A" BorderBrush="#223647" BorderThickness="1" CornerRadius="13" Padding="15" Margin="8,0,0,0">
+                        <Border Grid.Column="3" Background="{DynamicResource Color111E2A}" BorderBrush="{DynamicResource Color223647}" BorderThickness="1" CornerRadius="13" Padding="15" Margin="8,0,0,0">
                             <StackPanel>
-                                <TextBlock Text="СТРАТЕГИЯ АВТОЗАПУСКА" Foreground="#71899D" FontSize="9" FontWeight="Bold"/>
-                                <TextBlock x:Name="StrategyValue" Text="Не выбрана" Foreground="#EAF2F8" FontSize="13" FontWeight="SemiBold" Margin="0,7,0,0" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="СТРАТЕГИЯ АВТОЗАПУСКА" Foreground="{DynamicResource Color71899D}" FontSize="9" FontWeight="Bold"/>
+                                <TextBlock x:Name="StrategyValue" Text="Не выбрана" Foreground="{DynamicResource ColorEAF2F8}" FontSize="13" FontWeight="SemiBold" Margin="0,7,0,0" TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
                         </Border>
                     </Grid>
-                    <Grid Margin="0,0,0,17">
+                    <Grid x:Name="StrategySection" Margin="0,0,0,17">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="1.12*"/>
                             <ColumnDefinition Width="0.88*"/>
                         </Grid.ColumnDefinitions>
-                        <Border x:Name="StrategyCard" Grid.Column="0" Background="#111E2A" BorderBrush="#223647" BorderThickness="1" CornerRadius="16" Padding="20" Margin="0,0,8,0">
+                        <Border x:Name="StrategyCard" Grid.Column="0" Background="{DynamicResource Color111E2A}" BorderBrush="{DynamicResource Color223647}" BorderThickness="1" CornerRadius="16" Padding="20" Margin="0,0,8,0">
                             <StackPanel>
-                                <TextBlock Text="ЗАПУСК СТРАТЕГИИ" Foreground="#EAF2F8" FontSize="15" FontWeight="Bold"/>
-                                <TextBlock Text="Выберите BAT-файл из корня проекта. Для проверки можно запускать стратегию вручную." Foreground="#8299AC" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,14"/>
+                                <TextBlock Text="ЗАПУСК СТРАТЕГИИ" Foreground="{DynamicResource ColorEAF2F8}" FontSize="15" FontWeight="Bold"/>
+                                <TextBlock Text="Выберите BAT-файл из корня проекта. Для проверки можно запускать стратегию вручную." Foreground="{DynamicResource Color8299AC}" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,14"/>
                                 <ComboBox x:Name="StrategyCombo" Height="40" ToolTip="Выберите BAT-файл стратегии из корневой папки проекта. Он будет запущен вручную."/>
-                                <TextBlock x:Name="StrategyHint" Text="Скрипт будет запущен с правами администратора." Foreground="#71899D" FontSize="10" TextWrapping="Wrap" Margin="0,8,0,15"/>
+                                <TextBlock x:Name="StrategyHint" Text="Скрипт будет запущен с правами администратора." Foreground="{DynamicResource Color71899D}" FontSize="10" TextWrapping="Wrap" Margin="0,8,0,15"/>
                                 <StackPanel Orientation="Horizontal">
                                     <Button x:Name="LaunchButton" Content="Запустить стратегию" ToolTip="Запустить выбранный BAT-файл стратегии. Для установки постоянного запуска службы откройте меню службы." Style="{StaticResource PrimaryButton}" Margin="0,0,8,0"/>
-                                    <Button x:Name="StopButton" Content="Остановить" ToolTip="Остановить службу zapret и процессы winws/winws2. Активные подключения через обход могут прерваться." Background="#42252B" BorderBrush="#6E3840"/>
+                                    <Button x:Name="StopButton" Content="Остановить" ToolTip="Остановить службу zapret и процессы winws/winws2. Активные подключения через обход могут прерваться." Background="{DynamicResource Color42252B}" BorderBrush="{DynamicResource Color6E3840}"/>
                                 </StackPanel>
                             </StackPanel>
                         </Border>
-                        <Border x:Name="SettingsCard" Grid.Column="1" Background="#111E2A" BorderBrush="#223647" BorderThickness="1" CornerRadius="16" Padding="20" Margin="8,0,0,0">
+                        <Border x:Name="SettingsCard" Grid.Column="1" Background="{DynamicResource Color111E2A}" BorderBrush="{DynamicResource Color223647}" BorderThickness="1" CornerRadius="16" Padding="20" Margin="8,0,0,0">
                             <StackPanel>
-                                <TextBlock Text="БЫСТРЫЕ НАСТРОЙКИ" Foreground="#EAF2F8" FontSize="15" FontWeight="Bold"/>
-                                <TextBlock Text="Изменения записываются в штатные файлы конфигурации." Foreground="#8299AC" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,14"/>
-                                <TextBlock Text="GAME FILTER" Foreground="#7590A5" FontSize="9" FontWeight="Bold" Margin="0,0,0,5"/>
+                                <TextBlock Text="БЫСТРЫЕ НАСТРОЙКИ" Foreground="{DynamicResource ColorEAF2F8}" FontSize="15" FontWeight="Bold"/>
+                                <TextBlock Text="Изменения записываются в штатные файлы конфигурации." Foreground="{DynamicResource Color8299AC}" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,14"/>
+                                <TextBlock Text="GAME FILTER" Foreground="{DynamicResource Color7590A5}" FontSize="9" FontWeight="Bold" Margin="0,0,0,5"/>
                                 <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                     <ComboBox x:Name="GameModeCombo" Grid.Column="0" Height="38" ToolTip="Выберите, для каких протоколов применять Game Filter. После изменения перезапустите стратегию.">
@@ -334,17 +415,17 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
                                     </ComboBox>
                                     <Button x:Name="SaveGameButton" Grid.Column="1" Content="Применить" ToolTip="Сохранить выбранный режим Game Filter в файл настроек." Style="{StaticResource SubtleButton}" Margin="8,0,0,0" Padding="11,8"/>
                                 </Grid>
-                                <TextBlock x:Name="GameModeHint" Text="Здесь появится эффект выбранного режима Game Filter." Foreground="#8299AC" FontSize="10" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                <TextBlock x:Name="GameModeHint" Text="Здесь появится эффект выбранного режима Game Filter." Foreground="{DynamicResource Color8299AC}" FontSize="10" TextWrapping="Wrap" Margin="0,6,0,0"/>
                                 <Grid Margin="0,13,0,0">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                     <StackPanel>
-                                        <TextBlock Text="IPSET FILTER" Foreground="#7590A5" FontSize="9" FontWeight="Bold"/>
-                                        <TextBlock x:Name="IpSetValue" Text="Загружается..." Foreground="#DCE6ED" FontSize="12" FontWeight="SemiBold" Margin="0,4,0,0"/>
+                                        <TextBlock Text="IPSET FILTER" Foreground="{DynamicResource Color7590A5}" FontSize="9" FontWeight="Bold"/>
+                                        <TextBlock x:Name="IpSetValue" Text="Загружается..." Foreground="{DynamicResource ColorDCE6ED}" FontSize="12" FontWeight="SemiBold" Margin="0,4,0,0"/>
                                     </StackPanel>
                                     <Button x:Name="IpSetButton" Grid.Column="1" Content="Переключить" ToolTip="Переключает IPSet между загруженным списком, режимом none и режимом any. Исходный список сохраняется в резервной копии." Style="{StaticResource SubtleButton}" VerticalAlignment="Bottom" Padding="11,8"/>
                                 </Grid>
-                                <TextBlock x:Name="IpSetHint" Text="Здесь появится эффект текущего режима IPSet." Foreground="#8299AC" FontSize="10" TextWrapping="Wrap" Margin="0,6,0,0"/>
-                                <TextBlock Text="YOUTUBE WS" Foreground="#7590A5" FontSize="9" FontWeight="Bold" Margin="0,14,0,5"/>
+                                <TextBlock x:Name="IpSetHint" Text="Здесь появится эффект текущего режима IPSet." Foreground="{DynamicResource Color8299AC}" FontSize="10" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                <TextBlock Text="YOUTUBE WS" Foreground="{DynamicResource Color7590A5}" FontSize="9" FontWeight="Bold" Margin="0,14,0,5"/>
                                 <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                     <ComboBox x:Name="YoutubeCombo" Grid.Column="0" Height="38" ToolTip="Выберите режим обработки WebSocket для YouTube. После изменения перезапустите стратегию.">
@@ -355,7 +436,7 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
                                     </ComboBox>
                                     <Button x:Name="SaveYoutubeButton" Grid.Column="1" Content="Сохранить" ToolTip="Сохранить выбранный режим YouTube WS в файл настроек." Style="{StaticResource SubtleButton}" Margin="8,0,0,0" Padding="11,8"/>
                                 </Grid>
-                                <TextBlock x:Name="YoutubeHint" Text="Здесь появится эффект выбранного профиля YouTube WS." Foreground="#8299AC" FontSize="10" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                <TextBlock x:Name="YoutubeHint" Text="Здесь появится эффект выбранного профиля YouTube WS." Foreground="{DynamicResource Color8299AC}" FontSize="10" TextWrapping="Wrap" Margin="0,6,0,0"/>
                                 <Button x:Name="AutoUpdateButton" Content="Фоновая проверка обновлений: —" ToolTip="Включить или выключить автоматическую проверку релизов GitHub при запуске и затем каждые 30 минут. При обнаружении новой версии появится уведомление." Style="{StaticResource SubtleButton}" HorizontalContentAlignment="Left" Margin="0,14,0,0"/>
                                 <Button x:Name="StartMinimizedButton" Content="Сворачивать в трей при запуске: выключено" ToolTip="При включении главное окно не будет появляться на экране при запуске программы. Она останется доступна через значок Zap в системном трее. Этот параметр также применяется к автозапуску Windows." Style="{StaticResource SubtleButton}" HorizontalContentAlignment="Left" Margin="0,8,0,0"/>
                                 <Grid Margin="0,8,0,0">
@@ -363,32 +444,74 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
                                     <Button x:Name="CheckNowButton" Grid.Column="0" Content="Проверить сейчас" ToolTip="Немедленно сравнить установленную версию с последним релизом GitHub." Style="{StaticResource SubtleButton}" Margin="0,0,4,0"/>
                                     <Button x:Name="StartupButton" Grid.Column="1" Content="Автозапуск: выключен" ToolTip="Добавить или удалить задачу Планировщика Windows. При включении приложение запускается после входа в Windows и скрывается в системный трей." Style="{StaticResource SubtleButton}" Margin="4,0,0,0"/>
                                 </Grid>
-                                <TextBlock Text="Закрытие окна сворачивает программу в системный трей. Для полного выхода используйте меню значка Zapret." Foreground="#8299AC" FontSize="10" TextWrapping="Wrap" Margin="0,10,0,0"/>
-                                <TextBlock Text="После смены параметров перезапустите стратегию или переустановите службу." Foreground="#C5A978" FontSize="10" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                <TextBlock Text="Закрытие окна сворачивает программу в системный трей. Для полного выхода используйте меню значка Zapret." Foreground="{DynamicResource Color8299AC}" FontSize="10" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                                <TextBlock Text="После смены параметров перезапустите стратегию или переустановите службу." Foreground="{DynamicResource ColorC5A978}" FontSize="10" TextWrapping="Wrap" Margin="0,8,0,0"/>
                             </StackPanel>
                         </Border>
                     </Grid>
-                    <Border x:Name="ManagementCard" Background="#111E2A" BorderBrush="#223647" BorderThickness="1" CornerRadius="16" Padding="20" Margin="0,0,0,17">
+                    <Border x:Name="AppearanceCard" Background="{DynamicResource Color111E2A}" BorderBrush="{DynamicResource Color223647}" BorderThickness="1" CornerRadius="16" Padding="20" Margin="0,0,0,17">
                         <StackPanel>
-                            <TextBlock Text="ИНСТРУМЕНТЫ И СЛУЖБЫ" Foreground="#EAF2F8" FontSize="15" FontWeight="Bold"/>
-                            <TextBlock Text="Расширенные операции выполняются штатными инструментами проекта." Foreground="#8299AC" FontSize="11" Margin="0,6,0,14"/>
+                            <TextBlock Text="ВНЕШНИЙ ВИД" Foreground="{DynamicResource ColorEAF2F8}" FontSize="15" FontWeight="Bold"/>
+                            <TextBlock Text="Настройте оформление и читаемость интерфейса. Изменения применяются сразу и сохраняются автоматически." Foreground="{DynamicResource Color8299AC}" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,16"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                                    <TextBlock Text="ТЕМА" Foreground="{DynamicResource Color7590A5}" FontSize="9" FontWeight="Bold" Margin="0,0,0,5"/>
+                                    <ComboBox x:Name="ThemeCombo" Height="38" ToolTip="Переключить между светлой и тёмной темой.">
+                                        <ComboBoxItem Content="Тёмная" Tag="dark"/>
+                                        <ComboBoxItem Content="Светлая" Tag="light"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Margin="4,0">
+                                    <TextBlock Text="ШРИФТ" Foreground="{DynamicResource Color7590A5}" FontSize="9" FontWeight="Bold" Margin="0,0,0,5"/>
+                                    <ComboBox x:Name="FontFamilyCombo" Height="38" ToolTip="Выберите семейство шрифта для всего интерфейса.">
+                                        <ComboBoxItem Content="Segoe UI" Tag="Segoe UI"/>
+                                        <ComboBoxItem Content="Arial" Tag="Arial"/>
+                                        <ComboBoxItem Content="Tahoma" Tag="Tahoma"/>
+                                        <ComboBoxItem Content="Verdana" Tag="Verdana"/>
+                                        <ComboBoxItem Content="Calibri" Tag="Calibri"/>
+                                        <ComboBoxItem Content="Consolas" Tag="Consolas"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Margin="8,0,0,0">
+                                    <TextBlock Text="РАЗМЕР ТЕКСТА" Foreground="{DynamicResource Color7590A5}" FontSize="9" FontWeight="Bold" Margin="0,0,0,5"/>
+                                    <ComboBox x:Name="FontScaleCombo" Height="38" ToolTip="Изменить размер текста во всём интерфейсе.">
+                                        <ComboBoxItem Content="90%" Tag="0.9"/>
+                                        <ComboBoxItem Content="100%" Tag="1.0"/>
+                                        <ComboBoxItem Content="110%" Tag="1.1"/>
+                                        <ComboBoxItem Content="120%" Tag="1.2"/>
+                                        <ComboBoxItem Content="130%" Tag="1.3"/>
+                                    </ComboBox>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock x:Name="AppearanceHint" Text="Выбранные параметры сохраняются для следующих запусков приложения." Foreground="{DynamicResource Color71899D}" FontSize="10" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                        </StackPanel>
+                    </Border>
+                    <Border x:Name="ManagementCard" Background="{DynamicResource Color111E2A}" BorderBrush="{DynamicResource Color223647}" BorderThickness="1" CornerRadius="16" Padding="20" Margin="0,0,0,17">
+                        <StackPanel>
+                            <TextBlock Text="ИНСТРУМЕНТЫ И СЛУЖБЫ" Foreground="{DynamicResource ColorEAF2F8}" FontSize="15" FontWeight="Bold"/>
+                            <TextBlock Text="Расширенные операции выполняются штатными инструментами проекта." Foreground="{DynamicResource Color8299AC}" FontSize="11" Margin="0,6,0,14"/>
                             <WrapPanel>
                                 <Button x:Name="ServiceButton" Content="Меню службы" ToolTip="Открыть оригинальное меню service.bat для установки, удаления и управления службой Zapret." Style="{StaticResource PrimaryButton}" Margin="0,0,8,8"/>
                                 <Button x:Name="DiagnosticsButton" Content="Диагностика" ToolTip="Открыть меню service.bat. В нём выберите пункт 12 — Run Diagnostics." Style="{StaticResource SubtleButton}" Margin="0,0,8,8"/>
                                 <Button x:Name="TestsButton" Content="Тест стратегий" ToolTip="Запустить штатный скрипт проверки стратегий в отдельном окне PowerShell." Style="{StaticResource SubtleButton}" Margin="0,0,8,8"/>
                                 <Button x:Name="OpenFolderButton" Content="Открыть папку" ToolTip="Открыть корневую папку проекта в Проводнике Windows." Style="{StaticResource SubtleButton}" Margin="0,0,8,8"/>
                             </WrapPanel>
-                            <TextBlock Text="В меню службы доступны установка/удаление автозапуска, проверка состояния, обновление IPSet и hosts." Foreground="#71899D" FontSize="10" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                            <TextBlock Text="В меню службы доступны установка/удаление автозапуска, проверка состояния, обновление IPSet и hosts." Foreground="{DynamicResource Color71899D}" FontSize="10" TextWrapping="Wrap" Margin="0,3,0,0"/>
                         </StackPanel>
                     </Border>
-                    <Border x:Name="LogCard" Background="#111E2A" BorderBrush="#223647" BorderThickness="1" CornerRadius="16" Padding="20" Margin="0,0,0,18">
+                    <Border x:Name="LogCard" Background="{DynamicResource Color111E2A}" BorderBrush="{DynamicResource Color223647}" BorderThickness="1" CornerRadius="16" Padding="20" Margin="0,0,0,18">
                         <DockPanel>
                             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
-                                <TextBlock Text="ЖУРНАЛ СОБЫТИЙ" Foreground="#EAF2F8" FontSize="15" FontWeight="Bold"/>
+                                <TextBlock Text="ЖУРНАЛ СОБЫТИЙ" Foreground="{DynamicResource ColorEAF2F8}" FontSize="15" FontWeight="Bold"/>
                                 <Button x:Name="ClearLogButton" Content="Очистить" ToolTip="Очистить список событий в окне. Файлы проекта и настройки не затрагиваются." Style="{StaticResource SubtleButton}" Padding="9,5" Margin="12,-4,0,0"/>
                             </StackPanel>
-                            <ListBox x:Name="LogList" Background="#0D1822" BorderThickness="0" Foreground="#B6C7D4" FontSize="11"
-                                     Padding="10" MaxHeight="190" ScrollViewer.VerticalScrollBarVisibility="Hidden" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox x:Name="LogList" Background="{DynamicResource Color0D1822}" BorderThickness="0" Foreground="{DynamicResource ColorB6C7D4}" FontSize="11"
+                                     Padding="10" MaxHeight="550" ScrollViewer.VerticalScrollBarVisibility="Hidden" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="{x:Type ListBoxItem}">
                                         <Setter Property="Padding" Value="3,4"/>
@@ -399,8 +522,8 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
                             </ListBox>
                         </DockPanel>
                     </Border>
-                    <TextBlock Text="Zapret Control — графическая оболочка. Оригинальные стратегии, service.bat и диагностические скрипты не изменяются."
-                               Foreground="#5F7487" FontSize="10" TextWrapping="Wrap" Margin="2,0,0,14"/>
+                    <TextBlock x:Name="FooterText" Text="Zapret Control — графическая оболочка. Оригинальные стратегии, service.bat и диагностические скрипты не изменяются."
+                               Foreground="{DynamicResource Color5F7487}" FontSize="10" TextWrapping="Wrap" Margin="2,0,0,14"/>
                 </StackPanel>
             </ScrollViewer>
         </Grid>
@@ -415,7 +538,9 @@ $names = @(
     'ServiceValue','ProcessValue','DriverValue','StrategyValue','StrategyCombo','StrategyHint','LaunchButton','StopButton',
     'GameModeCombo','GameModeHint','SaveGameButton','IpSetValue','IpSetButton','IpSetHint','YoutubeCombo','YoutubeHint','SaveYoutubeButton','AutoUpdateButton','StartMinimizedButton','CheckNowButton','StartupButton',
     'ServiceButton','DiagnosticsButton','TestsButton','OpenFolderButton','LogList','ClearLogButton',
-    'NavHome','NavSettings','NavLogs','SidebarService','SidebarFolder','MainScroll'
+    'NavHome','NavSettings','NavLogs','SidebarService','SidebarFolder','MainScroll',
+    'PageEyebrow','PageTitle','PageDescription','StatusCard','MetricsGrid','StrategySection','AppearanceCard','FooterText',
+    'ThemeCombo','FontFamilyCombo','FontScaleCombo','AppearanceHint'
 )
 foreach ($name in $names) { Set-Variable -Name $name -Value $window.FindName($name) -Scope Script }
 
@@ -627,17 +752,21 @@ function Update-Status {
         $StatusDescription.Text = if ($serviceRunning -and $processRunning) { 'Служба запущена, процесс winws2.exe обнаружен.' } elseif ($serviceRunning) { 'Служба запущена. Проверьте процесс и доступность ресурсов.' } else { 'Работает ручная стратегия winws2.exe.' }
         $StatusTagText.Text = 'АКТИВЕН'
         $HeaderStatusText.Text = 'Работает'
-        $StatusTag.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#153B37')
-        $HeaderStatus.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#153B37')
-        $HeaderDot.Fill = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#52D6B8')
+        $activeStatusBackground = if ($script:CurrentTheme -eq 'light') { '#DCEFEA' } else { '#153B37' }
+        $activeStatusDot = if ($script:CurrentTheme -eq 'light') { '#138C75' } else { '#52D6B8' }
+        $StatusTag.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString($activeStatusBackground)
+        $HeaderStatus.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString($activeStatusBackground)
+        $HeaderDot.Fill = [System.Windows.Media.BrushConverter]::new().ConvertFromString($activeStatusDot)
     } else {
         $StatusHeadline.Text = 'Zapret не запущен'
         $StatusDescription.Text = 'Служба и процесс обхода сейчас не активны. Выберите стратегию или откройте меню службы.'
         $StatusTagText.Text = 'ОСТАНОВЛЕН'
         $HeaderStatusText.Text = 'Остановлен'
-        $StatusTag.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#3A2D2D')
-        $HeaderStatus.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#3A2D2D')
-        $HeaderDot.Fill = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#E3A46B')
+        $stoppedStatusBackground = if ($script:CurrentTheme -eq 'light') { '#F5E8E8' } else { '#3A2D2D' }
+        $stoppedStatusDot = if ($script:CurrentTheme -eq 'light') { '#A86B2D' } else { '#E3A46B' }
+        $StatusTag.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString($stoppedStatusBackground)
+        $HeaderStatus.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString($stoppedStatusBackground)
+        $HeaderDot.Fill = [System.Windows.Media.BrushConverter]::new().ConvertFromString($stoppedStatusDot)
     }
 }
 
@@ -659,6 +788,196 @@ $script:UpdatePollTimer = $null
 $script:StatusTimer = $null
 $script:UpdateTimer = $null
 $script:StartupCheckTimer = $null
+
+
+$script:UiSettingsPath = Join-Path $script:AppDataDir 'ui-settings.json'
+$script:CurrentTheme = 'dark'
+$script:CurrentPage = 'overview'
+$script:ThemeColorKeys = @('0A111A', '0D1822', '0E1925', '111E2A', '122130', '122332', '122534', '152535', '153B42', '17313A', '1A827F', '1B2C3B', '1D2D3D', '203243', '203D50', '223647', '23384A', '254253', '25535A', '263340', '27A9A1', '2C4255', '31485B', '42252B', '42BDB2', '4C7887', '5F7487', '61788D', '64798B', '68CFC4', '69E0D3', '6E3840', '6F879B', '71899D', '7590A5', '7C9AAE', '8095A8', '8297A9', '8299AC', '8FA7B8', '8FE0D5', '9BB0C0', 'B6C7D4', 'B8C8D6', 'C5A978', 'D6E0E8', 'DCE6ED', 'DDE7EE', 'E3B76A', 'EAF2F8', 'F1F6FA', 'F2F6FA', 'F3F7FA', 'FFFFFF')
+$script:UiFontElements = New-Object System.Collections.ArrayList
+$script:LoadingUiPreferences = $false
+
+function Get-UiPreferences {
+    $defaults = [pscustomobject]@{ Theme = 'dark'; FontFamily = 'Segoe UI'; FontScale = '1.0' }
+    if (-not (Test-Path -LiteralPath $script:UiSettingsPath)) { return $defaults }
+    try {
+        $stored = Get-Content -LiteralPath $script:UiSettingsPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+        if ($stored.Theme -in @('dark','light')) { $defaults.Theme = [string]$stored.Theme }
+        if ($stored.FontFamily -in @('Segoe UI','Arial','Tahoma','Verdana','Calibri','Consolas')) { $defaults.FontFamily = [string]$stored.FontFamily }
+        if ($stored.FontScale -in @('0.9','1.0','1.1','1.2','1.3')) { $defaults.FontScale = [string]$stored.FontScale }
+    } catch {
+        Write-Log "Не удалось прочитать настройки внешнего вида: $($_.Exception.Message)"
+    }
+    return $defaults
+}
+
+function Save-UiPreferences {
+    try {
+        if (-not (Test-Path -LiteralPath $script:AppDataDir)) {
+            New-Item -ItemType Directory -Path $script:AppDataDir -Force | Out-Null
+        }
+        $preferences = [ordered]@{
+            Theme = [string]$ThemeCombo.SelectedValue
+            FontFamily = [string]$FontFamilyCombo.SelectedValue
+            FontScale = [string]$FontScaleCombo.SelectedValue
+        }
+        $json = $preferences | ConvertTo-Json -Depth 3
+        [IO.File]::WriteAllText($script:UiSettingsPath, $json, [Text.UTF8Encoding]::new($false))
+    } catch {
+        Write-Log "Не удалось сохранить настройки интерфейса: $($_.Exception.Message)"
+    }
+}
+
+function Cache-UiFontSizes {
+    $script:UiFontElements.Clear()
+    $pending = New-Object System.Collections.Stack
+    $visited = @{}
+    $pending.Push($window)
+    while ($pending.Count -gt 0) {
+        $element = $pending.Pop()
+        if ($null -eq $element) { continue }
+        $identity = [Runtime.CompilerServices.RuntimeHelpers]::GetHashCode($element)
+        if ($visited.ContainsKey($identity)) { continue }
+        $visited[$identity] = $true
+
+        $fontSizeProperty = $element.GetType().GetProperty('FontSize')
+        if ($fontSizeProperty -and $fontSizeProperty.CanRead -and $fontSizeProperty.CanWrite) {
+            try {
+                $baseSize = [double]$fontSizeProperty.GetValue($element, $null)
+                if ($baseSize -gt 0 -and -not [double]::IsNaN($baseSize) -and -not [double]::IsInfinity($baseSize)) {
+                    [void]$script:UiFontElements.Add([pscustomobject]@{ Element = $element; BaseSize = $baseSize })
+                }
+            } catch {}
+        }
+
+        try {
+            foreach ($child in [System.Windows.LogicalTreeHelper]::GetChildren($element)) {
+                if ($child -is [System.Windows.DependencyObject]) { $pending.Push($child) }
+            }
+        } catch {}
+        try {
+            $count = [System.Windows.Media.VisualTreeHelper]::GetChildrenCount($element)
+            for ($i = 0; $i -lt $count; $i++) {
+                $child = [System.Windows.Media.VisualTreeHelper]::GetChild($element, $i)
+                if ($child -is [System.Windows.DependencyObject]) { $pending.Push($child) }
+            }
+        } catch {}
+    }
+}
+
+function Set-UiTypography {
+    param([string]$Family, [string]$Scale)
+    try {
+        $numericScale = [double]::Parse($Scale, [Globalization.CultureInfo]::InvariantCulture)
+        $window.FontFamily = [System.Windows.Media.FontFamily]::new($Family)
+        foreach ($entry in $script:UiFontElements) {
+            try {
+                $property = $entry.Element.GetType().GetProperty('FontSize')
+                $property.SetValue($entry.Element, [double]($entry.BaseSize * $numericScale), $null)
+            } catch {}
+        }
+    } catch {
+        Write-Log "Не удалось применить шрифт: $($_.Exception.Message)"
+    }
+}
+
+function Update-NavState {
+    $navButtons = @(
+        @{ Button = $NavHome; Page = 'overview' },
+        @{ Button = $NavSettings; Page = 'settings' },
+        @{ Button = $NavLogs; Page = 'logs' }
+    )
+    foreach ($item in $navButtons) {
+        $button = $item.Button
+        $button.ClearValue([System.Windows.Controls.Control]::BackgroundProperty)
+        $button.ClearValue([System.Windows.Controls.Control]::BorderBrushProperty)
+        $button.ClearValue([System.Windows.Controls.Control]::ForegroundProperty)
+        if ($item.Page -eq $script:CurrentPage) {
+            $button.Background = $window.Resources['Color17313A']
+            $button.BorderBrush = $window.Resources['Color25535A']
+            $button.Foreground = $window.Resources['ColorEAF2F8']
+        }
+    }
+}
+
+function Set-AppTheme {
+    param([ValidateSet('dark','light')][string]$Theme)
+    $lightPalette = @{
+        '0A111A'='F4F7FA'; '0D1822'='F7F9FB'; '0E1925'='E8EEF4'; '111E2A'='FFFFFF';
+        '122130'='E9EFF4'; '122332'='FFFFFF'; '122534'='FFFFFF'; '152535'='F6F8FA';
+        '17313A'='DDEFEA'; '1B2C3B'='E7EDF3'; '1D2D3D'='D3DDE6'; '203243'='D4DEE7';
+        '203D50'='E3EBF1'; '223647'='DCE4EB'; '23384A'='D3DDE6'; '254253'='D1DEE7';
+        '25535A'='A6CDC5'; '263340'='E4EAF0'; '2C4255'='C6D3DD'; '31485B'='C6D3DD';
+        '42252B'='F5E6E7'; '5F7487'='718396'; '61788D'='687E91'; '64798B'='687E91';
+        '6E3840'='D8B8BD'; '6F879B'='738597'; '71899D'='63798C'; '7590A5'='657C8F';
+        '7C9AAE'='657C8F'; '8095A8'='5E7284'; '8297A9'='687E91'; '8299AC'='63798C';
+        '8FA7B8'='5B7184'; '8FE0D5'='13877F'; '9BB0C0'='5B7184'; 'B6C7D4'='44596B';
+        'B8C8D6'='44596B'; 'C5A978'='946B22'; 'D6E0E8'='415363'; 'DCE6ED'='354A5B';
+        'DDE7EE'='354A5B'; 'E3B76A'='A86B2D'; 'EAF2F8'='1B2A38'; 'F1F6FA'='15222F';
+        'F2F6FA'='15222F'; 'F3F7FA'='15222F'
+    }
+    foreach ($key in $script:ThemeColorKeys) {
+        $hex = $key
+        if ($Theme -eq 'light' -and $lightPalette.ContainsKey($key)) { $hex = $lightPalette[$key] }
+        $brush = [System.Windows.Media.SolidColorBrush]::new(
+            [System.Windows.Media.ColorConverter]::ConvertFromString("#$hex")
+        )
+        $window.Resources["Color$key"] = $brush
+    }
+    $script:CurrentTheme = $Theme
+    Update-NavState
+    Update-Status
+}
+
+function Show-Page {
+    param([ValidateSet('overview','settings','logs')][string]$Page)
+    for ($i = 0; $i -lt $ContentStack.Children.Count; $i++) {
+        $ContentStack.Children[$i].Visibility = [System.Windows.Visibility]::Collapsed
+    }
+
+    $StrategySection.Visibility = [System.Windows.Visibility]::Collapsed
+    $StrategyCard.Visibility = [System.Windows.Visibility]::Visible
+    $SettingsCard.Visibility = [System.Windows.Visibility]::Collapsed
+
+    switch ($Page) {
+        'overview' {
+            foreach ($index in @(0,1,2,4,6)) {
+                $ContentStack.Children[$index].Visibility = [System.Windows.Visibility]::Visible
+            }
+            [System.Windows.Controls.Grid]::SetColumn($StrategyCard, 0)
+            [System.Windows.Controls.Grid]::SetColumnSpan($StrategyCard, 2)
+            $StrategyCard.Margin = [System.Windows.Thickness]::new(0)
+            $StrategySection.Visibility = [System.Windows.Visibility]::Visible
+            $PageEyebrow.Text = 'ПАНЕЛЬ УПРАВЛЕНИЯ'
+            $PageTitle.Text = 'Обзор'
+            $PageDescription.Text = 'Текущее состояние Zapret и управление стратегией'
+        }
+        'settings' {
+            foreach ($index in @(2,3)) {
+                $ContentStack.Children[$index].Visibility = [System.Windows.Visibility]::Visible
+            }
+            $StrategyCard.Visibility = [System.Windows.Visibility]::Collapsed
+            [System.Windows.Controls.Grid]::SetColumn($SettingsCard, 0)
+            [System.Windows.Controls.Grid]::SetColumnSpan($SettingsCard, 2)
+            $SettingsCard.Margin = [System.Windows.Thickness]::new(0)
+            $SettingsCard.Visibility = [System.Windows.Visibility]::Visible
+            $StrategySection.Visibility = [System.Windows.Visibility]::Visible
+            $PageEyebrow.Text = 'ПАРАМЕТРЫ ПРИЛОЖЕНИЯ'
+            $PageTitle.Text = 'Настройки'
+            $PageDescription.Text = 'Фильтры, автозапуск, тема и шрифт интерфейса'
+        }
+        'logs' {
+            $ContentStack.Children[5].Visibility = [System.Windows.Visibility]::Visible
+            $LogList.MaxHeight = 550
+            $PageEyebrow.Text = 'ИСТОРИЯ РАБОТЫ'
+            $PageTitle.Text = 'Журнал событий'
+            $PageDescription.Text = 'Действия приложения, проверки обновлений и сообщения об ошибках'
+        }
+    }
+    $script:CurrentPage = $Page
+    Update-NavState
+    $MainScroll.ScrollToTop()
+}
 
 function Test-StartupTask {
     try {
@@ -932,6 +1251,40 @@ $GameModeCombo.Add_SelectionChanged({ Update-SettingsHints })
 $YoutubeCombo.Add_SelectionChanged({ Update-SettingsHints })
 Update-SettingsControls
 
+$ThemeCombo.SelectedValuePath = 'Tag'
+$FontFamilyCombo.SelectedValuePath = 'Tag'
+$FontScaleCombo.SelectedValuePath = 'Tag'
+Cache-UiFontSizes
+$script:UiPreferences = Get-UiPreferences
+$script:LoadingUiPreferences = $true
+Set-ComboSelection $ThemeCombo $script:UiPreferences.Theme
+Set-ComboSelection $FontFamilyCombo $script:UiPreferences.FontFamily
+Set-ComboSelection $FontScaleCombo $script:UiPreferences.FontScale
+Set-AppTheme $script:UiPreferences.Theme
+Set-UiTypography $script:UiPreferences.FontFamily $script:UiPreferences.FontScale
+$script:LoadingUiPreferences = $false
+
+$ThemeCombo.Add_SelectionChanged({
+    if ($script:LoadingUiPreferences -or -not $ThemeCombo.SelectedValue) { return }
+    Set-AppTheme ([string]$ThemeCombo.SelectedValue)
+    Save-UiPreferences
+    Write-Log "Тема интерфейса изменена: $([string]$ThemeCombo.SelectedValue)."
+})
+$FontFamilyCombo.Add_SelectionChanged({
+    if ($script:LoadingUiPreferences -or -not $FontFamilyCombo.SelectedValue) { return }
+    Set-UiTypography ([string]$FontFamilyCombo.SelectedValue) ([string]$FontScaleCombo.SelectedValue)
+    Save-UiPreferences
+    Write-Log "Шрифт интерфейса изменён: $([string]$FontFamilyCombo.SelectedValue)."
+})
+$FontScaleCombo.Add_SelectionChanged({
+    if ($script:LoadingUiPreferences -or -not $FontScaleCombo.SelectedValue) { return }
+    Set-UiTypography ([string]$FontFamilyCombo.SelectedValue) ([string]$FontScaleCombo.SelectedValue)
+    Save-UiPreferences
+    Write-Log "Размер текста изменён: $([string]$FontScaleCombo.SelectedItem.Content)."
+})
+
+Show-Page 'overview'
+
 $LaunchButton.Add_Click({
     try {
         $name = [string]$StrategyCombo.SelectedItem
@@ -1056,9 +1409,9 @@ $OpenFolderButton.Add_Click({ Start-Process -FilePath 'explorer.exe' -ArgumentLi
 $SidebarFolder.Add_Click({ Start-Process -FilePath 'explorer.exe' -ArgumentList ('"' + $RootDir + '"') | Out-Null })
 $RefreshButton.Add_Click({ Update-Status; Write-Log 'Статус обновлён вручную.' })
 $ClearLogButton.Add_Click({ $LogList.Items.Clear() })
-$NavHome.Add_Click({ $MainScroll.ScrollToVerticalOffset(0) })
-$NavSettings.Add_Click({ $MainScroll.ScrollToVerticalOffset(420) })
-$NavLogs.Add_Click({ $MainScroll.ScrollToVerticalOffset(1200) })
+$NavHome.Add_Click({ Show-Page 'overview' })
+$NavSettings.Add_Click({ Show-Page 'settings' })
+$NavLogs.Add_Click({ Show-Page 'logs' })
 
 $script:MainWindow = $window
 Initialize-TrayIcon
@@ -1135,3 +1488,7 @@ if ($script:NotifyIcon) {
 }
 if ($script:TrayIconImage) { $script:TrayIconImage.Dispose() }
 if ($script:TrayMenu) { $script:TrayMenu.Dispose() }
+if ($script:InstanceMutex) {
+    try { $script:InstanceMutex.ReleaseMutex() } catch {}
+    $script:InstanceMutex.Dispose()
+}
