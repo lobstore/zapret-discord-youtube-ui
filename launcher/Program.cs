@@ -36,7 +36,28 @@ internal static class Program
 
             if (options.Has("--uninstall"))
             {
-                ShowUninstaller();
+                if (options.Has("--remove-services"))
+                {
+                    var removeServices = string.Equals(options.Get("--remove-services"), "true", StringComparison.OrdinalIgnoreCase);
+                    var backupSettings = string.Equals(options.Get("--backup-settings"), "true", StringComparison.OrdinalIgnoreCase);
+                    if (!IsAdministrator())
+                    {
+                        var launcher = EnsurePersistentLauncher();
+                        if (!TryStartElevated(launcher, "--uninstall --remove-services " + removeServices.ToString().ToLowerInvariant() +
+                            " --backup-settings " + backupSettings.ToString().ToLowerInvariant()))
+                            throw new InvalidOperationException("Удаление отменено: запрос прав администратора был отклонён.");
+                        return;
+                    }
+                    RunWithProgress(null, "Удаление Zapret Control", progress =>
+                    {
+                        RunUninstall(removeServices, backupSettings, progress);
+                        return Task.CompletedTask;
+                    });
+                }
+                else
+                {
+                    ShowUninstaller();
+                }
                 return;
             }
 
