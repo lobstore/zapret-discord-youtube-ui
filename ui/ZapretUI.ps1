@@ -592,6 +592,7 @@ $script:NotifyIcon = $null
 $script:UpdateWorker = $null
 $script:StatusTimer = $null
 $script:UpdateTimer = $null
+$script:StartupCheckTimer = $null
 
 function Test-StartupTask {
     try {
@@ -967,6 +968,14 @@ $script:StatusTimer.Interval = [TimeSpan]::FromSeconds(4)
 $script:StatusTimer.Add_Tick({ Update-Status })
 $script:StatusTimer.Start()
 
+$script:StartupCheckTimer = New-Object System.Windows.Threading.DispatcherTimer
+$script:StartupCheckTimer.Interval = [TimeSpan]::FromSeconds(2)
+$script:StartupCheckTimer.Add_Tick({
+    $script:StartupCheckTimer.Stop()
+    if (Test-Path $UpdateFlag) { Start-BackgroundUpdateCheck }
+})
+$script:StartupCheckTimer.Start()
+
 $script:UpdateTimer = New-Object System.Windows.Threading.DispatcherTimer
 $script:UpdateTimer.Interval = [TimeSpan]::FromMinutes(30)
 $script:UpdateTimer.Add_Tick({
@@ -992,11 +1001,11 @@ if ($Background) {
     $window.Show()
 }
 
-if (Test-Path $UpdateFlag) { Start-BackgroundUpdateCheck }
 [System.Windows.Threading.Dispatcher]::Run()
 
 $script:StatusTimer.Stop()
 $script:UpdateTimer.Stop()
+$script:StartupCheckTimer.Stop()
 if ($script:NotifyIcon) {
     $script:NotifyIcon.Visible = $false
     $script:NotifyIcon.Dispose()
