@@ -357,6 +357,7 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
                                 </Grid>
                                 <TextBlock x:Name="YoutubeHint" Text="Здесь появится эффект выбранного профиля YouTube WS." Foreground="#8299AC" FontSize="10" TextWrapping="Wrap" Margin="0,6,0,0"/>
                                 <Button x:Name="AutoUpdateButton" Content="Фоновая проверка обновлений: —" ToolTip="Включить или выключить автоматическую проверку релизов GitHub при запуске и затем каждые 30 минут. При обнаружении новой версии появится уведомление." Style="{StaticResource SubtleButton}" HorizontalContentAlignment="Left" Margin="0,14,0,0"/>
+                                <Button x:Name="StartMinimizedButton" Content="Сворачивать в трей при запуске: выключено" ToolTip="При включении главное окно не будет появляться на экране при запуске программы. Она останется доступна через значок Zap в системном трее. Этот параметр также применяется к автозапуску Windows." Style="{StaticResource SubtleButton}" HorizontalContentAlignment="Left" Margin="0,8,0,0"/>
                                 <Grid Margin="0,8,0,0">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                     <Button x:Name="CheckNowButton" Grid.Column="0" Content="Проверить сейчас" ToolTip="Немедленно сравнить установленную версию с последним релизом GitHub." Style="{StaticResource SubtleButton}" Margin="0,0,4,0"/>
@@ -412,7 +413,7 @@ $window = [Windows.Markup.XamlReader]::Load($reader)
 $names = @(
     'HeaderStatus','HeaderDot','HeaderStatusText','RefreshButton','StatusHeadline','StatusDescription','StatusTag','StatusTagText',
     'ServiceValue','ProcessValue','DriverValue','StrategyValue','StrategyCombo','StrategyHint','LaunchButton','StopButton',
-    'GameModeCombo','GameModeHint','SaveGameButton','IpSetValue','IpSetButton','IpSetHint','YoutubeCombo','YoutubeHint','SaveYoutubeButton','AutoUpdateButton','CheckNowButton','StartupButton',
+    'GameModeCombo','GameModeHint','SaveGameButton','IpSetValue','IpSetButton','IpSetHint','YoutubeCombo','YoutubeHint','SaveYoutubeButton','AutoUpdateButton','StartMinimizedButton','CheckNowButton','StartupButton',
     'ServiceButton','DiagnosticsButton','TestsButton','OpenFolderButton','LogList','ClearLogButton',
     'NavHome','NavSettings','NavLogs','SidebarService','SidebarFolder','MainScroll'
 )
@@ -574,6 +575,7 @@ function Update-SettingsControls {
     Set-ComboSelection $YoutubeCombo (Get-YoutubeMode)
     Update-SettingsHints
     $AutoUpdateButton.Content = if (Test-Path $UpdateFlag) { 'Фоновая проверка обновлений: включена' } else { 'Фоновая проверка обновлений: выключена' }
+    $StartMinimizedButton.Content = if (Test-Path $script:StartMinimizedFlag) { 'Сворачивать в трей при запуске: включено' } else { 'Сворачивать в трей при запуске: выключено' }
     $StartupButton.Content = if (Test-StartupTask) { 'Автозапуск: включён' } else { 'Автозапуск: выключен' }
     $CheckNowButton.IsEnabled = -not $script:UpdateCheckInProgress
 }
@@ -645,6 +647,7 @@ function Update-Status {
 $script:TaskName = 'ZapretControlCenter'
 $script:AppDataDir = Join-Path $env:LOCALAPPDATA 'ZapretControl'
 $script:LastNotifiedVersionFile = Join-Path $script:AppDataDir 'last_notified_version.txt'
+$script:StartMinimizedFlag = Join-Path $script:AppDataDir 'start_minimized.enabled'
 $script:UpdateCheckInProgress = $false
 $script:ExitRequested = $false
 $script:TrayReleaseUrl = $null
@@ -672,7 +675,7 @@ function Set-StartupTask {
 
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $powershellExe = Join-Path $PSHOME 'powershell.exe'
-    $taskArguments = '-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File "' + $PSCommandPath + '" -Background'
+    $taskArguments = '-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File "' + $PSCommandPath + '"'
     $action = New-ScheduledTaskAction -Execute $powershellExe -Argument $taskArguments -WorkingDirectory $RootDir
     $trigger = New-ScheduledTaskTrigger -AtLogOn -User $identity.Name
     $principal = New-ScheduledTaskPrincipal -UserId $identity.Name -LogonType Interactive -RunLevel Highest
@@ -1006,6 +1009,25 @@ $AutoUpdateButton.Add_Click({
     }
 })
 
+$StartMinimizedButton.Add_Click({
+    try {
+        if (Test-Path -LiteralPath $script:StartMinimizedFlag) {
+            Remove-Item -LiteralPath $script:StartMinimizedFlag -Force
+            Write-Log 'Запуск со сворачиванием в трей выключен. При следующем запуске окно будет показано.'
+        } else {
+            if (-not (Test-Path -LiteralPath $script:AppDataDir)) {
+                New-Item -ItemType Directory -Path $script:AppDataDir -Force | Out-Null
+            }
+            [IO.File]::WriteAllText($script:StartMinimizedFlag, "ENABLED" + [Environment]::NewLine, [Text.Encoding]::ASCII)
+            Write-Log 'Запуск со сворачиванием в трей включён. Окно будет скрыто при следующем запуске.'
+        }
+        Update-SettingsControls
+    } catch {
+        [System.Windows.MessageBox]::Show($_.Exception.Message, 'Настройка запуска', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Error) | Out-Null
+        Write-Log "Не удалось изменить сворачивание при запуске: $($_.Exception.Message)"
+    }
+})
+
 $CheckNowButton.Add_Click({ Start-BackgroundUpdateCheck -Manual })
 $StartupButton.Add_Click({
     try {
@@ -1090,7 +1112,7 @@ if ($RootDir -match '[^\u0000-\u007F]') {
 }
 Update-Status
 
-if ($Background) {
+if ($Background -or (Test-Path -LiteralPath $script:StartMinimizedFlag)) {
     $window.Opacity = 0
     $window.Show()
     $window.Hide()
