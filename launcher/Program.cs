@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Drawing;
+using System.Windows.Forms;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
@@ -24,6 +26,7 @@ internal static class Program
     private static readonly string LauncherDirectory = Path.Combine(LocalRoot, "Launcher");
     private static readonly string PersistentLauncher = Path.Combine(LauncherDirectory, "ZapretLauncher.exe");
     private static readonly string InstallInfoPath = Path.Combine(LocalRoot, "install.json");
+    private static readonly string StartMinimizedFlagPath = Path.Combine(LocalRoot, "start_minimized.enabled");
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
     [STAThread]
@@ -663,9 +666,10 @@ internal static class Program
         if (!File.Exists(powershell))
             powershell = "powershell.exe";
 
+        var startMinimized = background || File.Exists(StartMinimizedFlagPath);
         var arguments = "-NoProfile -ExecutionPolicy Bypass -STA " +
-                        (background ? "-WindowStyle Hidden " : "") +
-                        "-File " + Quote(script) + (background ? " -Background" : "");
+                        (startMinimized ? "-WindowStyle Hidden " : "") +
+                        "-File " + Quote(script) + (startMinimized ? " -Background" : "");
         Process.Start(new ProcessStartInfo
         {
             FileName = powershell,
@@ -1009,56 +1013,120 @@ internal static class Program
 
     private sealed class InstallerForm : Form
     {
-        private readonly TextBox _path = new() { Text = @"C:\Zapret", Width = 330 };
-        private readonly Button _install = new() { Text = "Установить", Width = 130, Height = 34 };
-        private readonly Label _status = new() { AutoSize = true, Text = "Скачает последнюю стабильную версию и распакует все файлы программы." };
+        private readonly TextBox _path = new() { Text = @"C:\Zapret", Dock = DockStyle.Fill };
+        private readonly Button _install = new() { Text = "Установить", Width = 126, Height = 36, AutoSize = false };
+        private readonly Label _status = new()
+        {
+            AutoSize = true,
+            Text = "Скачает последнюю стабильную версию и распакует все файлы программы.",
+            MaximumSize = new Size(480, 0)
+        };
 
         public InstallerForm()
         {
             Text = "Установка Zapret Control";
-            Width = 540;
-            Height = 250;
+            AutoScaleMode = AutoScaleMode.Dpi;
+            AutoScaleDimensions = new SizeF(96F, 96F);
+            ClientSize = new Size(520, 278);
+            MinimumSize = new Size(560, 350);
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
-            MinimizeBox = false;
+            MinimizeBox = true;
+            Padding = new Padding(0);
+
+            var layout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 6,
+                Padding = new Padding(24, 20, 24, 16),
+                AutoSize = false
+            };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
 
             var heading = new Label
             {
                 Text = "Zapret Control",
                 Font = new Font("Segoe UI", 18, FontStyle.Bold),
                 AutoSize = true,
-                Left = 24,
-                Top = 18
+                Margin = new Padding(0, 0, 0, 6)
             };
             var description = new Label
             {
                 Text = "Установщик загрузит интерфейс, стратегии и необходимые файлы Zapret.",
                 AutoSize = true,
-                Left = 26,
-                Top = 60
+                MaximumSize = new Size(480, 0),
+                Margin = new Padding(2, 0, 0, 14)
             };
-            var pathLabel = new Label { Text = "Папка установки", AutoSize = true, Left = 26, Top = 105 };
-            _path.Left = 26;
-            _path.Top = 128;
-            var browse = new Button { Text = "Обзор…", Left = 365, Top = 126, Width = 95 };
+            var pathLabel = new Label
+            {
+                Text = "Папка установки",
+                AutoSize = true,
+                Margin = new Padding(2, 0, 0, 5)
+            };
+
+            var pathRow = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 1,
+                Margin = new Padding(0, 0, 0, 12)
+            };
+            pathRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            pathRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 104F));
+            _path.Margin = new Padding(0, 0, 8, 0);
+            var browse = new Button
+            {
+                Text = "Обзор…",
+                Dock = DockStyle.Fill,
+                Height = 32,
+                Margin = new Padding(0)
+            };
             browse.Click += (_, _) =>
             {
-                using var dialog = new FolderBrowserDialog { Description = "Выберите папку установки", SelectedPath = _path.Text };
+                using var dialog = new FolderBrowserDialog
+                {
+                    Description = "Выберите папку установки",
+                    SelectedPath = _path.Text
+                };
                 if (dialog.ShowDialog(this) == DialogResult.OK)
                     _path.Text = dialog.SelectedPath;
             };
+            pathRow.Controls.Add(_path, 0, 0);
+            pathRow.Controls.Add(browse, 1, 0);
 
-            _status.Left = 26;
-            _status.Top = 167;
-            _status.Width = 470;
-            _install.Left = 350;
-            _install.Top = 194;
-            var cancel = new Button { Text = "Закрыть", Left = 235, Top = 194, Width = 100, Height = 34 };
+            _status.Margin = new Padding(0, 0, 0, 8);
+
+            var actions = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                FlowDirection = FlowDirection.RightToLeft,
+                WrapContents = false,
+                Padding = new Padding(0, 8, 0, 0),
+                Margin = new Padding(0)
+            };
+            var cancel = new Button { Text = "Закрыть", Width = 96, Height = 36, Margin = new Padding(8, 0, 0, 0) };
             cancel.Click += (_, _) => Close();
+            _install.Margin = new Padding(0);
             _install.Click += InstallClicked;
+            actions.Controls.Add(cancel);
+            actions.Controls.Add(_install);
 
-            Controls.AddRange(new Control[] { heading, description, pathLabel, _path, browse, _status, _install, cancel });
+            layout.Controls.Add(heading, 0, 0);
+            layout.Controls.Add(description, 0, 1);
+            layout.Controls.Add(pathLabel, 0, 2);
+            layout.Controls.Add(pathRow, 0, 3);
+            layout.Controls.Add(_status, 0, 4);
+            layout.Controls.Add(actions, 0, 5);
+            Controls.Add(layout);
+
             AcceptButton = _install;
             CancelButton = cancel;
         }
@@ -1111,51 +1179,84 @@ internal static class Program
         {
             Text = "Удалить службы Zapret и драйвер WinDivert",
             Checked = true,
-            AutoSize = true
+            AutoSize = true,
+            MaximumSize = new Size(490, 0),
+            Margin = new Padding(0, 4, 0, 8)
         };
         private readonly CheckBox _backup = new()
         {
             Text = "Сохранить пользовательские списки и настройки в «Документы»",
             Checked = true,
-            AutoSize = true
+            AutoSize = true,
+            MaximumSize = new Size(490, 0),
+            Margin = new Padding(0, 4, 0, 8)
         };
 
         public UninstallerForm()
         {
             Text = "Удаление Zapret Control";
-            Width = 560;
-            Height = 250;
+            AutoScaleMode = AutoScaleMode.Dpi;
+            AutoScaleDimensions = new SizeF(96F, 96F);
+            ClientSize = new Size(530, 240);
+            MinimumSize = new Size(570, 330);
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
-            MinimizeBox = false;
+            MinimizeBox = true;
+            Padding = new Padding(0);
+
+            var layout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 5,
+                Padding = new Padding(24, 20, 24, 16),
+                AutoSize = false
+            };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50F));
 
             var heading = new Label
             {
                 Text = "Удалить Zapret Control?",
                 Font = new Font("Segoe UI", 15, FontStyle.Bold),
                 AutoSize = true,
-                Left = 24,
-                Top = 20
+                Margin = new Padding(0, 0, 0, 7)
             };
             var description = new Label
             {
                 Text = "Будут удалены лаунчер, ярлыки и запись приложения в Windows.",
                 AutoSize = true,
-                Left = 26,
-                Top = 58
+                MaximumSize = new Size(490, 0),
+                Margin = new Padding(2, 0, 0, 12)
             };
-            _removeServices.Left = 26;
-            _removeServices.Top = 100;
-            _backup.Left = 26;
-            _backup.Top = 132;
 
-            var remove = new Button { Text = "Удалить", Left = 340, Top = 174, Width = 100, Height = 34 };
-            var cancel = new Button { Text = "Отмена", Left = 450, Top = 174, Width = 80, Height = 34 };
+            var actions = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                FlowDirection = FlowDirection.RightToLeft,
+                WrapContents = false,
+                Padding = new Padding(0, 8, 0, 0),
+                Margin = new Padding(0)
+            };
+            var remove = new Button { Text = "Удалить", Width = 96, Height = 36, Margin = new Padding(8, 0, 0, 0) };
+            var cancel = new Button { Text = "Отмена", Width = 96, Height = 36, Margin = new Padding(0) };
             cancel.Click += (_, _) => Close();
             remove.Click += (_, _) => RemoveClicked();
+            actions.Controls.Add(cancel);
+            actions.Controls.Add(remove);
 
-            Controls.AddRange(new Control[] { heading, description, _removeServices, _backup, remove, cancel });
+            layout.Controls.Add(heading, 0, 0);
+            layout.Controls.Add(description, 0, 1);
+            layout.Controls.Add(_removeServices, 0, 2);
+            layout.Controls.Add(_backup, 0, 3);
+            layout.Controls.Add(actions, 0, 4);
+            Controls.Add(layout);
+
             CancelButton = cancel;
         }
 
