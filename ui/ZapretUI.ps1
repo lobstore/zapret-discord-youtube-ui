@@ -1,0 +1,616 @@
+$ErrorActionPreference = 'Stop'
+
+if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) {
+    Add-Type -AssemblyName System.Windows.Forms
+    [System.Windows.Forms.MessageBox]::Show('Это приложение предназначено для Windows 10/11.', 'Zapret Control')
+    exit 1
+}
+
+$script:RootDir = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$script:UtilsDir = Join-Path $RootDir 'utils'
+$script:ListsDir = Join-Path $RootDir 'lists'
+$script:GameFlag = Join-Path $UtilsDir 'game_filter.enabled'
+$script:YoutubeFlag = Join-Path $UtilsDir 'youtube_ws.enabled'
+$script:UpdateFlag = Join-Path $UtilsDir 'check_updates.enabled'
+$script:IpSetFile = Join-Path $ListsDir 'ipset-all.txt'
+$script:IpSetBackup = Join-Path $ListsDir 'ipset-all.txt.backup'
+
+# The service manager and WinDivert require administrator privileges.
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+$principal = New-Object Security.Principal.WindowsPrincipal($identity)
+if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    $ps = Join-Path $PSHOME 'powershell.exe'
+    $args = '-NoProfile -ExecutionPolicy Bypass -STA -File "' + $PSCommandPath + '"'
+    try {
+        Start-Process -FilePath $ps -ArgumentList $args -Verb RunAs -WorkingDirectory $RootDir | Out-Null
+    } catch {
+        Add-Type -AssemblyName System.Windows.Forms
+        [System.Windows.Forms.MessageBox]::Show('Для работы с Zapret нужны права администратора.', 'Zapret Control')
+    }
+    exit
+}
+
+Add-Type -AssemblyName PresentationFramework
+Add-Type -AssemblyName PresentationCore
+Add-Type -AssemblyName WindowsBase
+Add-Type -AssemblyName System.Xaml
+
+if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
+    [System.Windows.MessageBox]::Show('Не найден service.bat. Поместите папку ui внутрь папки Zapret.', 'Zapret Control', 'OK', 'Error') | Out-Null
+    exit 1
+}
+
+[xml]$xaml = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Zapret Control" Height="850" Width="1280" MinHeight="720" MinWidth="1040"
+        WindowStartupLocation="CenterScreen" Background="#0A111A" Foreground="#EAF2F8"
+        FontFamily="Segoe UI" ResizeMode="CanResize">
+    <Window.Resources>
+        <Style TargetType="{x:Type Button}">
+            <Setter Property="Foreground" Value="#EAF2F8"/>
+            <Setter Property="Background" Value="#1B2C3B"/>
+            <Setter Property="BorderBrush" Value="#2C4255"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="14,10"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="ButtonBorder" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="10" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.84"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.68"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.38"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="PrimaryButton" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="#1A827F"/>
+            <Setter Property="BorderBrush" Value="#27A9A1"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+        </Style>
+        <Style x:Key="SubtleButton" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="#122130"/>
+            <Setter Property="BorderBrush" Value="#23384A"/>
+            <Setter Property="Foreground" Value="#B8C8D6"/>
+        </Style>
+        <Style TargetType="{x:Type ComboBox}">
+            <Setter Property="Foreground" Value="#EAF2F8"/>
+            <Setter Property="Background" Value="#152535"/>
+            <Setter Property="BorderBrush" Value="#31485B"/>
+            <Setter Property="Padding" Value="9,7"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="MinHeight" Value="38"/>
+        </Style>
+        <Style TargetType="{x:Type ComboBoxItem}">
+            <Setter Property="Foreground" Value="#EAF2F8"/>
+            <Setter Property="Background" Value="#152535"/>
+            <Setter Property="Padding" Value="9,7"/>
+        </Style>
+    </Window.Resources>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="238"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <Border Grid.Column="0" Background="#0E1925" BorderBrush="#1D2D3D" BorderThickness="0,0,1,0">
+            <DockPanel Margin="22,26,22,22">
+                <StackPanel DockPanel.Dock="Top">
+                    <StackPanel Orientation="Horizontal" Margin="2,2,0,30">
+                        <Border Width="38" Height="38" CornerRadius="12" Background="#153B42" VerticalAlignment="Center">
+                            <TextBlock Text="Z" Foreground="#69E0D3" FontSize="23" FontWeight="Bold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="ZAPRET" FontSize="17" FontWeight="Bold" Foreground="#F1F6FA"/>
+                            <TextBlock Text="CONTROL CENTER" FontSize="9" Foreground="#6F879B" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <TextBlock Text="РАЗДЕЛЫ" FontSize="10" FontWeight="Bold" Foreground="#61788D" Margin="4,0,0,12"/>
+                    <Button x:Name="NavHome" Content="Обзор" HorizontalContentAlignment="Left" Background="#17313A" BorderBrush="#25535A" Margin="0,0,0,7"/>
+                    <Button x:Name="NavSettings" Content="Настройки" HorizontalContentAlignment="Left" Style="{StaticResource SubtleButton}" Margin="0,0,0,7"/>
+                    <Button x:Name="NavLogs" Content="Журнал событий" HorizontalContentAlignment="Left" Style="{StaticResource SubtleButton}" Margin="0,0,0,7"/>
+                    <Border Height="1" Background="#203243" Margin="0,22,0,20"/>
+                    <TextBlock Text="БЫСТРЫЕ ДЕЙСТВИЯ" FontSize="10" FontWeight="Bold" Foreground="#61788D" Margin="4,0,0,12"/>
+                    <Button x:Name="SidebarService" Content="Открыть service.bat" HorizontalContentAlignment="Left" Style="{StaticResource SubtleButton}" Margin="0,0,0,7"/>
+                    <Button x:Name="SidebarFolder" Content="Папка Zapret" HorizontalContentAlignment="Left" Style="{StaticResource SubtleButton}" Margin="0,0,0,7"/>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Bottom">
+                    <Border Background="#122332" CornerRadius="12" Padding="12" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="ПРАВА ДОСТУПА" FontSize="9" Foreground="#71899D" FontWeight="Bold"/>
+                            <TextBlock Text="Администратор" FontSize="13" Foreground="#8FE0D5" FontWeight="SemiBold" Margin="0,5,0,0"/>
+                            <TextBlock Text="Нужны для управления службой и драйвером" FontSize="10" Foreground="#8297A9" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="UI для Flowseal Zapret" FontSize="10" Foreground="#64798B"/>
+                    <TextBlock Text="Работает поверх штатных скриптов" FontSize="10" Foreground="#64798B" Margin="0,3,0,0"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        <Grid Grid.Column="1" Margin="32,25,32,24">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Grid Grid.Row="0" Margin="0,0,0,23">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="ПАНЕЛЬ УПРАВЛЕНИЯ" FontSize="10" FontWeight="Bold" Foreground="#68CFC4"/>
+                    <TextBlock Text="Управление Zapret" FontSize="27" FontWeight="Bold" Foreground="#F2F6FA" Margin="0,4,0,0"/>
+                    <TextBlock Text="Статус, стратегии и параметры сетевого фильтра" FontSize="12" Foreground="#8095A8" Margin="0,4,0,0"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border x:Name="HeaderStatus" Background="#263340" CornerRadius="18" Padding="13,8" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse x:Name="HeaderDot" Width="7" Height="7" Fill="#E3B76A" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="HeaderStatusText" Text="Проверка..." FontSize="11" FontWeight="SemiBold" Foreground="#D6E0E8"/>
+                        </StackPanel>
+                    </Border>
+                    <Button x:Name="RefreshButton" Content="Обновить" Style="{StaticResource SubtleButton}" Margin="10,0,0,0"/>
+                </StackPanel>
+            </Grid>
+            <ScrollViewer x:Name="MainScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="ContentStack">
+                    <Border Background="#122534" BorderBrush="#254253" BorderThickness="1" CornerRadius="18" Padding="22" Margin="0,0,0,17">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="СОСТОЯНИЕ СИСТЕМЫ" Foreground="#7C9AAE" FontSize="10" FontWeight="Bold"/>
+                                <TextBlock x:Name="StatusHeadline" Text="Проверяем состояние..." Foreground="#F3F7FA" FontSize="23" FontWeight="Bold" Margin="0,8,0,0"/>
+                                <TextBlock x:Name="StatusDescription" Text="Получаем сведения о службе и процессе winws2.exe" Foreground="#9BB0C0" FontSize="12" Margin="0,5,20,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <Border Grid.Column="1" x:Name="StatusTag" Background="#263340" CornerRadius="12" Padding="15,10" VerticalAlignment="Center">
+                                <TextBlock x:Name="StatusTagText" Text="ОЖИДАНИЕ" Foreground="#DDE7EE" FontSize="10" FontWeight="Bold"/>
+                            </Border>
+                        </Grid>
+                    </Border>
+                    <Grid Margin="0,0,0,17">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Background="#111E2A" BorderBrush="#223647" BorderThickness="1" CornerRadius="13" Padding="15" Margin="0,0,8,0">
+                            <StackPanel>
+                                <TextBlock Text="СЛУЖБА ZAPRET" Foreground="#71899D" FontSize="9" FontWeight="Bold"/>
+                                <TextBlock x:Name="ServiceValue" Text="—" Foreground="#EAF2F8" FontSize="16" FontWeight="SemiBold" Margin="0,7,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="1" Background="#111E2A" BorderBrush="#223647" BorderThickness="1" CornerRadius="13" Padding="15" Margin="4,0">
+                            <StackPanel>
+                                <TextBlock Text="WINWS2.EXE" Foreground="#71899D" FontSize="9" FontWeight="Bold"/>
+                                <TextBlock x:Name="ProcessValue" Text="—" Foreground="#EAF2F8" FontSize="16" FontWeight="SemiBold" Margin="0,7,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="2" Background="#111E2A" BorderBrush="#223647" BorderThickness="1" CornerRadius="13" Padding="15" Margin="4,0">
+                            <StackPanel>
+                                <TextBlock Text="WINDIVERT" Foreground="#71899D" FontSize="9" FontWeight="Bold"/>
+                                <TextBlock x:Name="DriverValue" Text="—" Foreground="#EAF2F8" FontSize="16" FontWeight="SemiBold" Margin="0,7,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="3" Background="#111E2A" BorderBrush="#223647" BorderThickness="1" CornerRadius="13" Padding="15" Margin="8,0,0,0">
+                            <StackPanel>
+                                <TextBlock Text="АКТИВНАЯ СТРАТЕГИЯ" Foreground="#71899D" FontSize="9" FontWeight="Bold"/>
+                                <TextBlock x:Name="StrategyValue" Text="Не выбрана" Foreground="#EAF2F8" FontSize="13" FontWeight="SemiBold" Margin="0,7,0,0" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                    <Grid Margin="0,0,0,17">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.12*"/>
+                            <ColumnDefinition Width="0.88*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border x:Name="StrategyCard" Grid.Column="0" Background="#111E2A" BorderBrush="#223647" BorderThickness="1" CornerRadius="16" Padding="20" Margin="0,0,8,0">
+                            <StackPanel>
+                                <TextBlock Text="ЗАПУСК СТРАТЕГИИ" Foreground="#EAF2F8" FontSize="15" FontWeight="Bold"/>
+                                <TextBlock Text="Выберите BAT-файл из корня проекта. Для проверки можно запускать стратегию вручную." Foreground="#8299AC" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,14"/>
+                                <ComboBox x:Name="StrategyCombo" Height="40"/>
+                                <TextBlock x:Name="StrategyHint" Text="Скрипт будет запущен с правами администратора." Foreground="#71899D" FontSize="10" Margin="0,8,0,15"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="LaunchButton" Content="Запустить стратегию" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0"/>
+                                    <Button x:Name="StopButton" Content="Остановить" Background="#42252B" BorderBrush="#6E3840"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border x:Name="SettingsCard" Grid.Column="1" Background="#111E2A" BorderBrush="#223647" BorderThickness="1" CornerRadius="16" Padding="20" Margin="8,0,0,0">
+                            <StackPanel>
+                                <TextBlock Text="БЫСТРЫЕ НАСТРОЙКИ" Foreground="#EAF2F8" FontSize="15" FontWeight="Bold"/>
+                                <TextBlock Text="Изменения записываются в штатные файлы конфигурации." Foreground="#8299AC" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,14"/>
+                                <TextBlock Text="GAME FILTER" Foreground="#7590A5" FontSize="9" FontWeight="Bold" Margin="0,0,0,5"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <ComboBox x:Name="GameModeCombo" Grid.Column="0" Height="38">
+                                        <ComboBoxItem Content="Выключен" Tag="disabled"/>
+                                        <ComboBoxItem Content="TCP и UDP" Tag="all"/>
+                                        <ComboBoxItem Content="Только TCP" Tag="tcp"/>
+                                        <ComboBoxItem Content="Только UDP" Tag="udp"/>
+                                    </ComboBox>
+                                    <Button x:Name="SaveGameButton" Grid.Column="1" Content="Применить" Style="{StaticResource SubtleButton}" Margin="8,0,0,0" Padding="11,8"/>
+                                </Grid>
+                                <Grid Margin="0,13,0,0">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="IPSET FILTER" Foreground="#7590A5" FontSize="9" FontWeight="Bold"/>
+                                        <TextBlock x:Name="IpSetValue" Text="Загружается..." Foreground="#DCE6ED" FontSize="12" FontWeight="SemiBold" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                    <Button x:Name="IpSetButton" Grid.Column="1" Content="Переключить" Style="{StaticResource SubtleButton}" VerticalAlignment="Bottom" Padding="11,8"/>
+                                </Grid>
+                                <TextBlock Text="YOUTUBE WS" Foreground="#7590A5" FontSize="9" FontWeight="Bold" Margin="0,14,0,5"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <ComboBox x:Name="YoutubeCombo" Grid.Column="0" Height="38">
+                                        <ComboBoxItem Content="Отключено" Tag="disabled"/>
+                                        <ComboBoxItem Content="WS Fake" Tag="ws-fake"/>
+                                        <ComboBoxItem Content="WS Disorder" Tag="ws-disorder"/>
+                                        <ComboBoxItem Content="WS Disorder 2" Tag="ws-disorder2"/>
+                                    </ComboBox>
+                                    <Button x:Name="SaveYoutubeButton" Grid.Column="1" Content="Сохранить" Style="{StaticResource SubtleButton}" Margin="8,0,0,0" Padding="11,8"/>
+                                </Grid>
+                                <Button x:Name="AutoUpdateButton" Content="Автопроверка обновлений: —" Style="{StaticResource SubtleButton}" HorizontalContentAlignment="Left" Margin="0,14,0,0"/>
+                                <TextBlock Text="После смены параметров перезапустите стратегию или переустановите службу." Foreground="#C5A978" FontSize="10" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                    <Border x:Name="ManagementCard" Background="#111E2A" BorderBrush="#223647" BorderThickness="1" CornerRadius="16" Padding="20" Margin="0,0,0,17">
+                        <StackPanel>
+                            <TextBlock Text="ИНСТРУМЕНТЫ И СЛУЖБЫ" Foreground="#EAF2F8" FontSize="15" FontWeight="Bold"/>
+                            <TextBlock Text="Расширенные операции выполняются штатными инструментами проекта." Foreground="#8299AC" FontSize="11" Margin="0,6,0,14"/>
+                            <WrapPanel>
+                                <Button x:Name="ServiceButton" Content="Меню службы" Style="{StaticResource PrimaryButton}" Margin="0,0,8,8"/>
+                                <Button x:Name="DiagnosticsButton" Content="Диагностика" Style="{StaticResource SubtleButton}" Margin="0,0,8,8"/>
+                                <Button x:Name="TestsButton" Content="Тест стратегий" Style="{StaticResource SubtleButton}" Margin="0,0,8,8"/>
+                                <Button x:Name="OpenFolderButton" Content="Открыть папку" Style="{StaticResource SubtleButton}" Margin="0,0,8,8"/>
+                            </WrapPanel>
+                            <TextBlock Text="В меню службы доступны установка/удаление автозапуска, проверка состояния, обновление IPSet и hosts." Foreground="#71899D" FontSize="10" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                        </StackPanel>
+                    </Border>
+                    <Border x:Name="LogCard" Background="#111E2A" BorderBrush="#223647" BorderThickness="1" CornerRadius="16" Padding="20" Margin="0,0,0,18">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
+                                <TextBlock Text="ЖУРНАЛ СОБЫТИЙ" Foreground="#EAF2F8" FontSize="15" FontWeight="Bold"/>
+                                <Button x:Name="ClearLogButton" Content="Очистить" Style="{StaticResource SubtleButton}" Padding="9,5" Margin="12,-4,0,0"/>
+                            </StackPanel>
+                            <ListBox x:Name="LogList" Background="#0D1822" BorderThickness="0" Foreground="#B6C7D4" FontSize="11"
+                                     Padding="10" MaxHeight="190" ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="{x:Type ListBoxItem}">
+                                        <Setter Property="Padding" Value="3,4"/>
+                                        <Setter Property="Background" Value="Transparent"/>
+                                        <Setter Property="BorderThickness" Value="0"/>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                            </ListBox>
+                        </DockPanel>
+                    </Border>
+                    <TextBlock Text="Zapret Control — графическая оболочка. Оригинальные стратегии, service.bat и диагностические скрипты не изменяются."
+                               Foreground="#5F7487" FontSize="10" TextWrapping="Wrap" Margin="2,0,0,14"/>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</Window>
+'@
+
+$reader = New-Object System.Xml.XmlNodeReader $xaml
+$window = [Windows.Markup.XamlReader]::Load($reader)
+$names = @(
+    'HeaderStatus','HeaderDot','HeaderStatusText','RefreshButton','StatusHeadline','StatusDescription','StatusTag','StatusTagText',
+    'ServiceValue','ProcessValue','DriverValue','StrategyValue','StrategyCombo','StrategyHint','LaunchButton','StopButton',
+    'GameModeCombo','SaveGameButton','IpSetValue','IpSetButton','YoutubeCombo','SaveYoutubeButton','AutoUpdateButton',
+    'ServiceButton','DiagnosticsButton','TestsButton','OpenFolderButton','LogList','ClearLogButton',
+    'NavHome','NavSettings','NavLogs','SidebarService','SidebarFolder','MainScroll'
+)
+foreach ($name in $names) { Set-Variable -Name $name -Value $window.FindName($name) -Scope Script }
+
+function Write-Log {
+    param([string]$Message)
+    $LogList.Items.Insert(0, ('{0:HH:mm:ss}  {1}' -f (Get-Date), $Message))
+    while ($LogList.Items.Count -gt 100) { $LogList.Items.RemoveAt($LogList.Items.Count - 1) }
+}
+
+function Read-GameSettings {
+    $mode = 'disabled'
+    $tcp = '1024-65535'
+    $udp = '1024-65535'
+    if (Test-Path $GameFlag) {
+        foreach ($line in [IO.File]::ReadAllLines($GameFlag)) {
+            if ($line -match '^mode=(.+)$') { $mode = $matches[1].Trim().ToLowerInvariant() }
+            elseif ($line -match '^tcp=(.*)$') { $tcp = $matches[1].Trim() }
+            elseif ($line -match '^udp=(.*)$') { $udp = $matches[1].Trim() }
+            elseif ($line -eq 'all') { $mode = 'all' }
+            elseif ($line -eq 'tcp') { $mode = 'tcp' }
+            elseif ($line -eq 'udp') { $mode = 'udp' }
+        }
+    }
+    if ($mode -notin @('disabled','all','tcp','udp')) { $mode = 'disabled' }
+    [pscustomobject]@{ Mode = $mode; Tcp = $tcp; Udp = $udp }
+}
+
+function Save-GameMode {
+    param([string]$Mode)
+    $settings = Read-GameSettings
+    if ($Mode -notin @('disabled','all','tcp','udp')) { throw 'Неизвестный режим Game Filter.' }
+    if (-not (Test-Path $UtilsDir)) { New-Item -ItemType Directory -Path $UtilsDir -Force | Out-Null }
+    $newline = [Environment]::NewLine
+    $content = "mode=$Mode" + $newline + "tcp=$($settings.Tcp)" + $newline + "udp=$($settings.Udp)" + $newline
+    [IO.File]::WriteAllText($GameFlag, $content, [Text.Encoding]::ASCII)
+}
+
+function Get-IpSetMode {
+    if (-not (Test-Path $IpSetFile)) { return 'none' }
+    $raw = [IO.File]::ReadAllText($IpSetFile)
+    if ([string]::IsNullOrWhiteSpace($raw)) { return 'any' }
+    if ($raw -match '203\.0\.113\.113/32') { return 'none' }
+    return 'loaded'
+}
+
+function Get-IpSetLabel {
+    param([string]$Mode)
+    switch ($Mode) {
+        'loaded' { 'Список IP загружен' }
+        'none' { 'Фильтр отключён (none)' }
+        'any' { 'Фильтр для всех IP (any)' }
+        default { 'Неизвестный режим' }
+    }
+}
+
+function Switch-IpSetMode {
+    $mode = Get-IpSetMode
+    if (-not (Test-Path $ListsDir)) { New-Item -ItemType Directory -Path $ListsDir -Force | Out-Null }
+    switch ($mode) {
+        'loaded' {
+            if (Test-Path $IpSetBackup) { Remove-Item $IpSetBackup -Force }
+            Move-Item -LiteralPath $IpSetFile -Destination $IpSetBackup -Force
+            [IO.File]::WriteAllText($IpSetFile, "203.0.113.113/32" + [Environment]::NewLine, [Text.Encoding]::ASCII)
+            Write-Log 'IPSet переключён в режим none.'
+        }
+        'none' {
+            [IO.File]::WriteAllText($IpSetFile, '', [Text.Encoding]::ASCII)
+            Write-Log 'IPSet переключён в режим any.'
+        }
+        'any' {
+            if (-not (Test-Path $IpSetBackup)) { throw 'Резервная копия IPSet не найдена. Сначала обновите список через меню службы.' }
+            Copy-Item -LiteralPath $IpSetBackup -Destination $IpSetFile -Force
+            Write-Log 'IPSet восстановлен из резервной копии.'
+        }
+    }
+}
+
+function Get-YoutubeMode {
+    if (-not (Test-Path $YoutubeFlag)) { return 'ws-disorder' }
+    $line = Get-Content -LiteralPath $YoutubeFlag -ErrorAction SilentlyContinue | Where-Object { $_ -match '^mode=' } | Select-Object -First 1
+    if ($line -match '^mode=([a-z0-9-]+)$') { return $matches[1] }
+    return 'ws-disorder'
+}
+
+function Save-YoutubeMode {
+    param([string]$Mode)
+    if ($Mode -notin @('disabled','ws-fake','ws-disorder','ws-disorder2')) { throw 'Неизвестный режим YouTube WS.' }
+    if (-not (Test-Path $UtilsDir)) { New-Item -ItemType Directory -Path $UtilsDir -Force | Out-Null }
+    [IO.File]::WriteAllText($YoutubeFlag, "mode=$Mode" + [Environment]::NewLine, [Text.Encoding]::ASCII)
+}
+
+function Set-ComboSelection {
+    param($Combo, [string]$Value)
+    foreach ($item in $Combo.Items) {
+        if ($item.Tag -eq $Value) { $Combo.SelectedItem = $item; return }
+    }
+    $Combo.SelectedIndex = 0
+}
+
+function Update-SettingsControls {
+    $game = Read-GameSettings
+    Set-ComboSelection $GameModeCombo $game.Mode
+    $IpSetValue.Text = Get-IpSetLabel (Get-IpSetMode)
+    Set-ComboSelection $YoutubeCombo (Get-YoutubeMode)
+    $AutoUpdateButton.Content = if (Test-Path $UpdateFlag) { 'Автопроверка обновлений: включена' } else { 'Автопроверка обновлений: выключена' }
+}
+
+function Get-Strategies {
+    $files = @(Get-ChildItem -LiteralPath $RootDir -Filter '*.bat' -File | Where-Object { $_.Name -notlike 'service*' })
+    @($files | Sort-Object { [regex]::Replace($_.Name, '(\d+)', { param($m) $m.Value.PadLeft(8, '0') }) })
+}
+
+function Get-InstalledStrategy {
+    try {
+        $item = Get-ItemProperty -LiteralPath 'HKLM:\System\CurrentControlSet\Services\zapret' -Name 'zapret-discord-youtube' -ErrorAction Stop
+        return [string]$item.'zapret-discord-youtube'
+    } catch { return '' }
+}
+
+function Update-Status {
+    $serviceState = 'Не установлена'
+    $serviceRunning = $false
+    try {
+        $service = Get-Service -Name 'zapret' -ErrorAction Stop
+        $serviceState = if ($service.Status -eq 'Running') { 'Работает' } else { 'Остановлена' }
+        $serviceRunning = ($service.Status -eq 'Running')
+    } catch {}
+
+    $driverState = 'Не найден'
+    try {
+        $driver = Get-Service -Name 'WinDivert' -ErrorAction Stop
+        $driverState = if ($driver.Status -eq 'Running') { 'Работает' } else { 'Остановлен' }
+    } catch {}
+
+    $processRunning = (@(Get-Process -Name 'winws2' -ErrorAction SilentlyContinue).Count -gt 0)
+    $active = $serviceRunning -or $processRunning
+    $ServiceValue.Text = $serviceState
+    $ProcessValue.Text = if ($processRunning) { 'Запущен' } else { 'Не запущен' }
+    $DriverValue.Text = $driverState
+
+    $installed = Get-InstalledStrategy
+    $StrategyValue.Text = if ($installed) { $installed } elseif ($StrategyCombo.SelectedItem) { 'Ручной запуск' } else { 'Не выбрана' }
+
+    if ($active) {
+        $StatusHeadline.Text = 'Zapret активен'
+        $StatusDescription.Text = if ($serviceRunning -and $processRunning) { 'Служба запущена, процесс winws2.exe обнаружен.' } elseif ($serviceRunning) { 'Служба запущена. Проверьте процесс и доступность ресурсов.' } else { 'Работает ручная стратегия winws2.exe.' }
+        $StatusTagText.Text = 'АКТИВЕН'
+        $HeaderStatusText.Text = 'Работает'
+        $StatusTag.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#153B37')
+        $HeaderStatus.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#153B37')
+        $HeaderDot.Fill = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#52D6B8')
+    } else {
+        $StatusHeadline.Text = 'Zapret не запущен'
+        $StatusDescription.Text = 'Служба и процесс обхода сейчас не активны. Выберите стратегию или откройте меню службы.'
+        $StatusTagText.Text = 'ОСТАНОВЛЕН'
+        $HeaderStatusText.Text = 'Остановлен'
+        $StatusTag.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#3A2D2D')
+        $HeaderStatus.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#3A2D2D')
+        $HeaderDot.Fill = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#E3A46B')
+    }
+}
+
+function Open-ServiceMenu {
+    param([string]$Hint = '')
+    $servicePath = Join-Path $RootDir 'service.bat'
+    $arguments = '/k ""' + $servicePath + '" admin"'
+    Start-Process -FilePath $env:ComSpec -ArgumentList $arguments -WorkingDirectory $RootDir | Out-Null
+    if ($Hint) { Write-Log $Hint } else { Write-Log 'Открыто штатное меню service.bat.' }
+}
+
+$strategies = Get-Strategies
+foreach ($file in $strategies) { [void]$StrategyCombo.Items.Add($file.Name) }
+if ($StrategyCombo.Items.Count -gt 0) { $StrategyCombo.SelectedIndex = 0 }
+else { $StrategyCombo.IsEnabled = $false; $LaunchButton.IsEnabled = $false }
+
+$GameModeCombo.SelectedValuePath = 'Tag'
+$YoutubeCombo.SelectedValuePath = 'Tag'
+Update-SettingsControls
+
+$LaunchButton.Add_Click({
+    try {
+        $name = [string]$StrategyCombo.SelectedItem
+        if ([string]::IsNullOrWhiteSpace($name)) { throw 'Выберите стратегию из списка.' }
+        $path = Join-Path $RootDir $name
+        if (-not (Test-Path -LiteralPath $path)) { throw 'Файл стратегии не найден.' }
+        $cmdArgs = '/c ""' + $path + '""'
+        Start-Process -FilePath $env:ComSpec -ArgumentList $cmdArgs -WorkingDirectory $RootDir -WindowStyle Minimized | Out-Null
+        Write-Log "Запущена стратегия: $name"
+        $StrategyHint.Text = 'Команда запуска отправлена. Обновите статус через несколько секунд.'
+        Update-Status
+    } catch {
+        [System.Windows.MessageBox]::Show($_.Exception.Message, 'Не удалось запустить стратегию', 'OK', 'Error') | Out-Null
+        Write-Log "Ошибка запуска: $($_.Exception.Message)"
+    }
+})
+
+$StopButton.Add_Click({
+    $answer = [System.Windows.MessageBox]::Show('Остановить службу zapret и все процессы winws/winws2? Подключения, использующие обход, могут прерваться.', 'Остановка Zapret', 'YesNo', 'Warning')
+    if ($answer -ne 'Yes') { return }
+    try {
+        $service = Get-Service -Name 'zapret' -ErrorAction SilentlyContinue
+        if ($service -and $service.Status -ne 'Stopped') { Stop-Service -Name 'zapret' -Force -ErrorAction Stop }
+        Get-Process -Name 'winws','winws2' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        Write-Log 'Запрошена остановка службы и процессов обхода.'
+        Update-Status
+    } catch {
+        [System.Windows.MessageBox]::Show($_.Exception.Message, 'Ошибка остановки', 'OK', 'Error') | Out-Null
+        Write-Log "Ошибка остановки: $($_.Exception.Message)"
+    }
+})
+
+$SaveGameButton.Add_Click({
+    try {
+        Save-GameMode ([string]$GameModeCombo.SelectedValue)
+        Write-Log "Game Filter сохранён: $([string]$GameModeCombo.SelectedValue)."
+        Update-SettingsControls
+    } catch {
+        [System.Windows.MessageBox]::Show($_.Exception.Message, 'Ошибка настройки', 'OK', 'Error') | Out-Null
+    }
+})
+
+$IpSetButton.Add_Click({
+    try { Switch-IpSetMode; Update-SettingsControls }
+    catch {
+        [System.Windows.MessageBox]::Show($_.Exception.Message, 'IPSet Filter', 'OK', 'Warning') | Out-Null
+        Write-Log "IPSet: $($_.Exception.Message)"
+    }
+})
+
+$SaveYoutubeButton.Add_Click({
+    try {
+        Save-YoutubeMode ([string]$YoutubeCombo.SelectedValue)
+        Write-Log "YouTube WS сохранён: $([string]$YoutubeCombo.SelectedValue)."
+        Update-SettingsControls
+    } catch {
+        [System.Windows.MessageBox]::Show($_.Exception.Message, 'Ошибка настройки', 'OK', 'Error') | Out-Null
+    }
+})
+
+$AutoUpdateButton.Add_Click({
+    try {
+        if (Test-Path $UpdateFlag) {
+            Remove-Item -LiteralPath $UpdateFlag -Force
+            Write-Log 'Автопроверка обновлений выключена.'
+        } else {
+            if (-not (Test-Path $UtilsDir)) { New-Item -ItemType Directory -Path $UtilsDir -Force | Out-Null }
+            [IO.File]::WriteAllText($UpdateFlag, "ENABLED" + [Environment]::NewLine, [Text.Encoding]::ASCII)
+            Write-Log 'Автопроверка обновлений включена.'
+        }
+        Update-SettingsControls
+    } catch {
+        [System.Windows.MessageBox]::Show($_.Exception.Message, 'Ошибка настройки', 'OK', 'Error') | Out-Null
+    }
+})
+
+$ServiceButton.Add_Click({ Open-ServiceMenu })
+$SidebarService.Add_Click({ Open-ServiceMenu })
+$DiagnosticsButton.Add_Click({ Open-ServiceMenu 'Открыто меню service.bat. Для диагностики выберите пункт 12 (Run Diagnostics).' })
+$TestsButton.Add_Click({
+    $testFile = Join-Path $UtilsDir 'test zapret.ps1'
+    if (-not (Test-Path -LiteralPath $testFile)) {
+        [System.Windows.MessageBox]::Show('Не найден utils\test zapret.ps1.', 'Тесты', 'OK', 'Warning') | Out-Null
+        return
+    }
+    $arguments = '-NoExit -NoProfile -ExecutionPolicy Bypass -File "' + $testFile + '"'
+    Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList $arguments -WorkingDirectory $RootDir | Out-Null
+    Write-Log 'Запущен штатный сценарий тестирования стратегий.'
+})
+$OpenFolderButton.Add_Click({ Start-Process -FilePath 'explorer.exe' -ArgumentList ('"' + $RootDir + '"') | Out-Null })
+$SidebarFolder.Add_Click({ Start-Process -FilePath 'explorer.exe' -ArgumentList ('"' + $RootDir + '"') | Out-Null })
+$RefreshButton.Add_Click({ Update-Status; Write-Log 'Статус обновлён вручную.' })
+$ClearLogButton.Add_Click({ $LogList.Items.Clear() })
+$NavHome.Add_Click({ $MainScroll.ScrollToVerticalOffset(0) })
+$NavSettings.Add_Click({ $MainScroll.ScrollToVerticalOffset(420) })
+$NavLogs.Add_Click({ $MainScroll.ScrollToVerticalOffset(1200) })
+
+$timer = New-Object System.Windows.Threading.DispatcherTimer
+$timer.Interval = [TimeSpan]::FromSeconds(4)
+$timer.Add_Tick({ Update-Status })
+$timer.Start()
+
+Write-Log 'Интерфейс запущен с правами администратора.'
+Write-Log "Найдены стратегии: $($strategies.Count)."
+if ($RootDir -match '[^\u0000-\u007F]') {
+    Write-Log 'Внимание: путь установки содержит не-ASCII символы. В README рекомендуется путь без кириллицы.'
+}
+Update-Status
+[void]$window.ShowDialog()
+$timer.Stop()
