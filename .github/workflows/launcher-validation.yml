@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/exe-installer-launcher
+      - feature/launcher-layout-tray-startup
     paths:
       - "launcher/**"
       - ".github/workflows/launcher-validation.yml"
