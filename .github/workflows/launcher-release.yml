@@ -20,17 +20,17 @@ jobs:
       - name: Validate version
         shell: pwsh
         run: |
-          $version = [Version]"${{ inputs.version }"
+          $version = [Version]"${{ inputs.version }}"
           if ($version -le [Version]"0.0.0") { throw "Invalid version" }
       - name: Build self-contained launcher
         shell: pwsh
         run: |
-          dotnet publish launcher/ZapretLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=${{ inputs.version } -o publish
+          dotnet publish launcher/ZapretLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=${{ inputs.version }} -o publish
           if (!(Test-Path publish/ZapretLauncher.exe)) { throw "Launcher EXE was not produced" }
       - name: Prepare application package
         shell: pwsh
         run: |
-          $version = "${{ inputs.version }"
+          $version = "${{ inputs.version }}"
           $name = "ZapretControl-$version"
           New-Item -ItemType Directory -Path $name | Out-Null
           foreach ($dir in @("bin", "lua", "lists", "utils", "ui")) {
@@ -50,8 +50,8 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ inputs.version }
-          name: Zapret Control v${{ inputs.version }
+          tag_name: v${{ inputs.version }}
+          name: Zapret Control v${{ inputs.version }}
           target_commitish: main
           draft: false
           prerelease: false
@@ -59,4 +59,4 @@ jobs:
           generate_release_notes: true
           files: |
             Zapret-Setup.exe
-            ZapretControl-${{ inputs.version }.zip
+            ZapretControl-${{ inputs.version }}.zip
