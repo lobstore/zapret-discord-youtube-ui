@@ -540,7 +540,7 @@ $names = @(
     'GameModeCombo','GameModeHint','SaveGameButton','IpSetValue','IpSetButton','IpSetHint','YoutubeCombo','YoutubeHint','SaveYoutubeButton','AutoUpdateButton','StartMinimizedButton','CheckNowButton','StartupButton',
     'ServiceButton','DiagnosticsButton','TestsButton','OpenFolderButton','LogList','ClearLogButton',
     'NavHome','NavSettings','NavLogs','SidebarService','SidebarFolder','MainScroll','ContentStack',
-    'PageEyebrow','PageTitle','PageDescription','StatusCard','MetricsGrid','StrategySection','AppearanceCard','FooterText',
+    'PageEyebrow','PageTitle','PageDescription','StatusCard','MetricsGrid','StrategySection','StrategyCard','SettingsCard','AppearanceCard','FooterText',
     'ThemeCombo','FontFamilyCombo','FontScaleCombo','AppearanceHint'
 )
 foreach ($name in $names) { Set-Variable -Name $name -Value $window.FindName($name) -Scope Script }
