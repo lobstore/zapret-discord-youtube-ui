@@ -206,13 +206,13 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
                         </StackPanel>
                     </StackPanel>
                     <TextBlock Text="РАЗДЕЛЫ" FontSize="10" FontWeight="Bold" Foreground="#61788D" Margin="4,0,0,12"/>
-                    <Button x:Name="NavHome" Content="Обзор" HorizontalContentAlignment="Left" Background="#17313A" BorderBrush="#25535A" Margin="0,0,0,7"/>
-                    <Button x:Name="NavSettings" Content="Настройки" HorizontalContentAlignment="Left" Style="{StaticResource SubtleButton}" Margin="0,0,0,7"/>
-                    <Button x:Name="NavLogs" Content="Журнал событий" HorizontalContentAlignment="Left" Style="{StaticResource SubtleButton}" Margin="0,0,0,7"/>
+                    <Button x:Name="NavHome" Content="Обзор" ToolTip="Сводка состояния Zapret, выбор стратегии и основные действия." HorizontalContentAlignment="Left" Background="#17313A" BorderBrush="#25535A" Margin="0,0,0,7"/>
+                    <Button x:Name="NavSettings" Content="Настройки" ToolTip="Перейти к фильтрам, обновлениям и параметрам автозапуска." HorizontalContentAlignment="Left" Style="{StaticResource SubtleButton}" Margin="0,0,0,7"/>
+                    <Button x:Name="NavLogs" Content="Журнал событий" ToolTip="История действий приложения, проверок и ошибок." HorizontalContentAlignment="Left" Style="{StaticResource SubtleButton}" Margin="0,0,0,7"/>
                     <Border Height="1" Background="#203243" Margin="0,22,0,20"/>
                     <TextBlock Text="БЫСТРЫЕ ДЕЙСТВИЯ" FontSize="10" FontWeight="Bold" Foreground="#61788D" Margin="4,0,0,12"/>
-                    <Button x:Name="SidebarService" Content="Открыть service.bat" HorizontalContentAlignment="Left" Style="{StaticResource SubtleButton}" Margin="0,0,0,7"/>
-                    <Button x:Name="SidebarFolder" Content="Папка Zapret" HorizontalContentAlignment="Left" Style="{StaticResource SubtleButton}" Margin="0,0,0,7"/>
+                    <Button x:Name="SidebarService" Content="Открыть service.bat" ToolTip="Открыть штатное меню проекта: установка и удаление службы, обслуживание и другие команды." HorizontalContentAlignment="Left" Style="{StaticResource SubtleButton}" Margin="0,0,0,7"/>
+                    <Button x:Name="SidebarFolder" Content="Папка Zapret" ToolTip="Открыть папку проекта в Проводнике Windows." HorizontalContentAlignment="Left" Style="{StaticResource SubtleButton}" Margin="0,0,0,7"/>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Bottom">
                     <Border Background="#122332" CornerRadius="12" Padding="12" Margin="0,0,0,12">
@@ -249,7 +249,7 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
                             <TextBlock x:Name="HeaderStatusText" Text="Проверка..." FontSize="11" FontWeight="SemiBold" Foreground="#D6E0E8"/>
                         </StackPanel>
                     </Border>
-                    <Button x:Name="RefreshButton" Content="Обновить" Style="{StaticResource SubtleButton}" Margin="10,0,0,0"/>
+                    <Button x:Name="RefreshButton" Content="Обновить" ToolTip="Повторно проверить состояние службы zapret, процесса winws2.exe и драйвера WinDivert." Style="{StaticResource SubtleButton}" Margin="10,0,0,0"/>
                 </StackPanel>
             </Grid>
             <ScrollViewer x:Name="MainScroll" Grid.Row="1" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
@@ -311,11 +311,11 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
                             <StackPanel>
                                 <TextBlock Text="ЗАПУСК СТРАТЕГИИ" Foreground="#EAF2F8" FontSize="15" FontWeight="Bold"/>
                                 <TextBlock Text="Выберите BAT-файл из корня проекта. Для проверки можно запускать стратегию вручную." Foreground="#8299AC" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,14"/>
-                                <ComboBox x:Name="StrategyCombo" Height="40"/>
+                                <ComboBox x:Name="StrategyCombo" Height="40" ToolTip="Выберите BAT-файл стратегии из корневой папки проекта. Он будет запущен вручную."/>
                                 <TextBlock x:Name="StrategyHint" Text="Скрипт будет запущен с правами администратора." Foreground="#71899D" FontSize="10" Margin="0,8,0,15"/>
                                 <StackPanel Orientation="Horizontal">
-                                    <Button x:Name="LaunchButton" Content="Запустить стратегию" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0"/>
-                                    <Button x:Name="StopButton" Content="Остановить" Background="#42252B" BorderBrush="#6E3840"/>
+                                    <Button x:Name="LaunchButton" Content="Запустить стратегию" ToolTip="Запустить выбранный BAT-файл стратегии. Для установки постоянного запуска службы откройте меню службы." Style="{StaticResource PrimaryButton}" Margin="0,0,8,0"/>
+                                    <Button x:Name="StopButton" Content="Остановить" ToolTip="Остановить службу zapret и процессы winws/winws2. Активные подключения через обход могут прерваться." Background="#42252B" BorderBrush="#6E3840"/>
                                 </StackPanel>
                             </StackPanel>
                         </Border>
@@ -326,13 +326,13 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
                                 <TextBlock Text="GAME FILTER" Foreground="#7590A5" FontSize="9" FontWeight="Bold" Margin="0,0,0,5"/>
                                 <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <ComboBox x:Name="GameModeCombo" Grid.Column="0" Height="38">
-                                        <ComboBoxItem Content="Выключен" Tag="disabled"/>
-                                        <ComboBoxItem Content="TCP и UDP" Tag="all"/>
-                                        <ComboBoxItem Content="Только TCP" Tag="tcp"/>
-                                        <ComboBoxItem Content="Только UDP" Tag="udp"/>
+                                    <ComboBox x:Name="GameModeCombo" Grid.Column="0" Height="38" ToolTip="Выберите, для каких протоколов применять Game Filter. После изменения перезапустите стратегию.">
+                                        <ComboBoxItem Content="Выключен" Tag="disabled" ToolTip="Не использовать Game Filter."/>
+                                        <ComboBoxItem Content="TCP и UDP" Tag="all" ToolTip="Применять Game Filter к TCP- и UDP-трафику."/>
+                                        <ComboBoxItem Content="Только TCP" Tag="tcp" ToolTip="Применять Game Filter только к TCP-трафику."/>
+                                        <ComboBoxItem Content="Только UDP" Tag="udp" ToolTip="Применять Game Filter только к UDP-трафику."/>
                                     </ComboBox>
-                                    <Button x:Name="SaveGameButton" Grid.Column="1" Content="Применить" Style="{StaticResource SubtleButton}" Margin="8,0,0,0" Padding="11,8"/>
+                                    <Button x:Name="SaveGameButton" Grid.Column="1" Content="Применить" ToolTip="Сохранить выбранный режим Game Filter в файл настроек." Style="{StaticResource SubtleButton}" Margin="8,0,0,0" Padding="11,8"/>
                                 </Grid>
                                 <Grid Margin="0,13,0,0">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -340,24 +340,24 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
                                         <TextBlock Text="IPSET FILTER" Foreground="#7590A5" FontSize="9" FontWeight="Bold"/>
                                         <TextBlock x:Name="IpSetValue" Text="Загружается..." Foreground="#DCE6ED" FontSize="12" FontWeight="SemiBold" Margin="0,4,0,0"/>
                                     </StackPanel>
-                                    <Button x:Name="IpSetButton" Grid.Column="1" Content="Переключить" Style="{StaticResource SubtleButton}" VerticalAlignment="Bottom" Padding="11,8"/>
+                                    <Button x:Name="IpSetButton" Grid.Column="1" Content="Переключить" ToolTip="Переключает IPSet между загруженным списком, режимом none и режимом any. Исходный список сохраняется в резервной копии." Style="{StaticResource SubtleButton}" VerticalAlignment="Bottom" Padding="11,8"/>
                                 </Grid>
                                 <TextBlock Text="YOUTUBE WS" Foreground="#7590A5" FontSize="9" FontWeight="Bold" Margin="0,14,0,5"/>
                                 <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <ComboBox x:Name="YoutubeCombo" Grid.Column="0" Height="38">
-                                        <ComboBoxItem Content="Отключено" Tag="disabled"/>
-                                        <ComboBoxItem Content="WS Fake" Tag="ws-fake"/>
-                                        <ComboBoxItem Content="WS Disorder" Tag="ws-disorder"/>
-                                        <ComboBoxItem Content="WS Disorder 2" Tag="ws-disorder2"/>
+                                    <ComboBox x:Name="YoutubeCombo" Grid.Column="0" Height="38" ToolTip="Выберите режим обработки WebSocket для YouTube. После изменения перезапустите стратегию.">
+                                        <ComboBoxItem Content="Отключено" Tag="disabled" ToolTip="Не использовать дополнительный режим YouTube WS."/>
+                                        <ComboBoxItem Content="WS Fake" Tag="ws-fake" ToolTip="Выбрать режим WS Fake."/>
+                                        <ComboBoxItem Content="WS Disorder" Tag="ws-disorder" ToolTip="Выбрать режим WS Disorder."/>
+                                        <ComboBoxItem Content="WS Disorder 2" Tag="ws-disorder2" ToolTip="Выбрать вариант WS Disorder 2."/>
                                     </ComboBox>
-                                    <Button x:Name="SaveYoutubeButton" Grid.Column="1" Content="Сохранить" Style="{StaticResource SubtleButton}" Margin="8,0,0,0" Padding="11,8"/>
+                                    <Button x:Name="SaveYoutubeButton" Grid.Column="1" Content="Сохранить" ToolTip="Сохранить выбранный режим YouTube WS в файл настроек." Style="{StaticResource SubtleButton}" Margin="8,0,0,0" Padding="11,8"/>
                                 </Grid>
-                                <Button x:Name="AutoUpdateButton" Content="Фоновая проверка обновлений: —" Style="{StaticResource SubtleButton}" HorizontalContentAlignment="Left" Margin="0,14,0,0"/>
+                                <Button x:Name="AutoUpdateButton" Content="Фоновая проверка обновлений: —" ToolTip="Включить или выключить автоматическую проверку релизов GitHub при запуске и затем каждые 30 минут. При обнаружении новой версии появится уведомление." Style="{StaticResource SubtleButton}" HorizontalContentAlignment="Left" Margin="0,14,0,0"/>
                                 <Grid Margin="0,8,0,0">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                    <Button x:Name="CheckNowButton" Grid.Column="0" Content="Проверить сейчас" Style="{StaticResource SubtleButton}" Margin="0,0,4,0"/>
-                                    <Button x:Name="StartupButton" Grid.Column="1" Content="Автозапуск: выключен" Style="{StaticResource SubtleButton}" Margin="4,0,0,0"/>
+                                    <Button x:Name="CheckNowButton" Grid.Column="0" Content="Проверить сейчас" ToolTip="Немедленно сравнить установленную версию с последним релизом GitHub." Style="{StaticResource SubtleButton}" Margin="0,0,4,0"/>
+                                    <Button x:Name="StartupButton" Grid.Column="1" Content="Автозапуск: выключен" ToolTip="Добавить или удалить задачу Планировщика Windows. При включении приложение запускается после входа в Windows и скрывается в системный трей." Style="{StaticResource SubtleButton}" Margin="4,0,0,0"/>
                                 </Grid>
                                 <TextBlock Text="Закрытие окна сворачивает программу в системный трей. Для полного выхода используйте меню значка Zapret." Foreground="#8299AC" FontSize="10" TextWrapping="Wrap" Margin="0,10,0,0"/>
                                 <TextBlock Text="После смены параметров перезапустите стратегию или переустановите службу." Foreground="#C5A978" FontSize="10" TextWrapping="Wrap" Margin="0,8,0,0"/>
@@ -369,10 +369,10 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
                             <TextBlock Text="ИНСТРУМЕНТЫ И СЛУЖБЫ" Foreground="#EAF2F8" FontSize="15" FontWeight="Bold"/>
                             <TextBlock Text="Расширенные операции выполняются штатными инструментами проекта." Foreground="#8299AC" FontSize="11" Margin="0,6,0,14"/>
                             <WrapPanel>
-                                <Button x:Name="ServiceButton" Content="Меню службы" Style="{StaticResource PrimaryButton}" Margin="0,0,8,8"/>
-                                <Button x:Name="DiagnosticsButton" Content="Диагностика" Style="{StaticResource SubtleButton}" Margin="0,0,8,8"/>
-                                <Button x:Name="TestsButton" Content="Тест стратегий" Style="{StaticResource SubtleButton}" Margin="0,0,8,8"/>
-                                <Button x:Name="OpenFolderButton" Content="Открыть папку" Style="{StaticResource SubtleButton}" Margin="0,0,8,8"/>
+                                <Button x:Name="ServiceButton" Content="Меню службы" ToolTip="Открыть оригинальное меню service.bat для установки, удаления и управления службой Zapret." Style="{StaticResource PrimaryButton}" Margin="0,0,8,8"/>
+                                <Button x:Name="DiagnosticsButton" Content="Диагностика" ToolTip="Открыть меню service.bat. В нём выберите пункт 12 — Run Diagnostics." Style="{StaticResource SubtleButton}" Margin="0,0,8,8"/>
+                                <Button x:Name="TestsButton" Content="Тест стратегий" ToolTip="Запустить штатный скрипт проверки стратегий в отдельном окне PowerShell." Style="{StaticResource SubtleButton}" Margin="0,0,8,8"/>
+                                <Button x:Name="OpenFolderButton" Content="Открыть папку" ToolTip="Открыть корневую папку проекта в Проводнике Windows." Style="{StaticResource SubtleButton}" Margin="0,0,8,8"/>
                             </WrapPanel>
                             <TextBlock Text="В меню службы доступны установка/удаление автозапуска, проверка состояния, обновление IPSet и hosts." Foreground="#71899D" FontSize="10" TextWrapping="Wrap" Margin="0,3,0,0"/>
                         </StackPanel>
@@ -381,7 +381,7 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
                         <DockPanel>
                             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
                                 <TextBlock Text="ЖУРНАЛ СОБЫТИЙ" Foreground="#EAF2F8" FontSize="15" FontWeight="Bold"/>
-                                <Button x:Name="ClearLogButton" Content="Очистить" Style="{StaticResource SubtleButton}" Padding="9,5" Margin="12,-4,0,0"/>
+                                <Button x:Name="ClearLogButton" Content="Очистить" ToolTip="Очистить список событий в окне. Файлы проекта и настройки не затрагиваются." Style="{StaticResource SubtleButton}" Padding="9,5" Margin="12,-4,0,0"/>
                             </StackPanel>
                             <ListBox x:Name="LogList" Background="#0D1822" BorderThickness="0" Foreground="#B6C7D4" FontSize="11"
                                      Padding="10" MaxHeight="190" ScrollViewer.VerticalScrollBarVisibility="Hidden" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
@@ -691,10 +691,14 @@ public static class ZapretTrayNative {
     $bitmap.Dispose()
 
     $menu = New-Object System.Windows.Forms.ContextMenuStrip
+    $menu.ShowItemToolTips = $true
     $showItem = $menu.Items.Add('Открыть Zapret Control')
+    $showItem.ToolTipText = 'Показать главное окно Zapret Control.'
     $checkItem = $menu.Items.Add('Проверить обновления')
+    $checkItem.ToolTipText = 'Сравнить установленную версию с последним релизом GitHub.'
     [void]$menu.Items.Add('-')
     $exitItem = $menu.Items.Add('Выход')
+    $exitItem.ToolTipText = 'Полностью закрыть приложение и убрать значок из системного трея.'
 
     $showItem.Add_Click({ Show-MainWindow })
     $checkItem.Add_Click({ Start-BackgroundUpdateCheck -Manual })
