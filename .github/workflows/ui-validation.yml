@@ -1,0 +1,51 @@
+name: Zapret UI validation
+
+on:
+  push:
+    branches:
+      - feature/wpf-control-panel
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  validate-wpf:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Parse PowerShell and load WPF XAML
+        shell: pwsh
+        run: |
+          $path = Join-Path $PWD 'ui\ZapretUI.ps1'
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors) | Out-Null
+
+          if ($errors.Count -gt 0) {
+            $errors | Format-List
+            throw "ZapretUI.ps1 has PowerShell parser errors."
+          }
+
+          $source = Get-Content -LiteralPath $path -Raw -Encoding UTF8
+          $pattern = "(?s)\[xml\]\`$xaml = @'(.*?)\r?\n'@"
+          $match = [regex]::Match($source, $pattern)
+          if (-not $match.Success) {
+            throw "Embedded XAML block was not found."
+          }
+
+          Add-Type -AssemblyName PresentationFramework
+          Add-Type -AssemblyName PresentationCore
+          Add-Type -AssemblyName WindowsBase
+          $reader = [System.Xml.XmlReader]::Create([System.IO.StringReader]::new($match.Groups[1].Value))
+          try {
+            $window = [System.Windows.Markup.XamlReader]::Load($reader)
+            if ($null -eq $window) {
+              throw "XamlReader returned an empty window."
+            }
+            Write-Host "PowerShell syntax and WPF XAML validation passed."
+          }
+          finally {
+            $reader.Dispose()
+          }
