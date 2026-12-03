@@ -5,6 +5,7 @@ on:
     branches:
       - feature/wpf-control-panel
       - feature/exe-installer-launcher
+      - feature/launcher-layout-tray-startup
   pull_request:
     branches:
       - main
