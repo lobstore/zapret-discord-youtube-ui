@@ -29,7 +29,8 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
-        ApplicationConfiguration.Initialize();
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
         try
         {
             var options = new Arguments(args);
@@ -542,7 +543,7 @@ internal static class Program
     {
         StopZapretUiProcesses(appPath);
         var running = new List<string>();
-        foreach (var service in new[] { "WinDivert", "WinDivert14", "zapret" })
+        foreach (var service in new[] { "zapret", "WinDivert14", "WinDivert" })
         {
             if (IsServiceRunning(service))
             {
@@ -1227,7 +1228,7 @@ internal static class Program
         public void SetStatus(string value)
         {
             if (IsDisposed) return;
-            if (InvokeRequired) { BeginInvoke(() => SetStatus(value)); return; }
+            if (InvokeRequired) { BeginInvoke(new Action(() => SetStatus(value))); return; }
             _status.Text = value;
             _status.Refresh();
         }
@@ -1235,7 +1236,7 @@ internal static class Program
         public void SetProgress(double value)
         {
             if (IsDisposed) return;
-            if (InvokeRequired) { BeginInvoke(() => SetProgress(value)); return; }
+            if (InvokeRequired) { BeginInvoke(new Action(() => SetProgress(value))); return; }
             _progress.Style = ProgressBarStyle.Continuous;
             _progress.Value = Math.Clamp((int)Math.Round(value), 0, 100);
         }
