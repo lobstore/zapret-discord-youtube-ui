@@ -312,7 +312,7 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
                                 <TextBlock Text="ЗАПУСК СТРАТЕГИИ" Foreground="#EAF2F8" FontSize="15" FontWeight="Bold"/>
                                 <TextBlock Text="Выберите BAT-файл из корня проекта. Для проверки можно запускать стратегию вручную." Foreground="#8299AC" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,14"/>
                                 <ComboBox x:Name="StrategyCombo" Height="40" ToolTip="Выберите BAT-файл стратегии из корневой папки проекта. Он будет запущен вручную."/>
-                                <TextBlock x:Name="StrategyHint" Text="Скрипт будет запущен с правами администратора." Foreground="#71899D" FontSize="10" Margin="0,8,0,15"/>
+                                <TextBlock x:Name="StrategyHint" Text="Скрипт будет запущен с правами администратора." Foreground="#71899D" FontSize="10" TextWrapping="Wrap" Margin="0,8,0,15"/>
                                 <StackPanel Orientation="Horizontal">
                                     <Button x:Name="LaunchButton" Content="Запустить стратегию" ToolTip="Запустить выбранный BAT-файл стратегии. Для установки постоянного запуска службы откройте меню службы." Style="{StaticResource PrimaryButton}" Margin="0,0,8,0"/>
                                     <Button x:Name="StopButton" Content="Остановить" ToolTip="Остановить службу zapret и процессы winws/winws2. Активные подключения через обход могут прерваться." Background="#42252B" BorderBrush="#6E3840"/>
@@ -327,10 +327,10 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
                                 <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                     <ComboBox x:Name="GameModeCombo" Grid.Column="0" Height="38" ToolTip="Выберите, для каких протоколов применять Game Filter. После изменения перезапустите стратегию.">
-                                        <ComboBoxItem Content="Выключен" Tag="disabled" ToolTip="Не использовать Game Filter."/>
-                                        <ComboBoxItem Content="TCP и UDP" Tag="all" ToolTip="Применять Game Filter к TCP- и UDP-трафику."/>
-                                        <ComboBoxItem Content="Только TCP" Tag="tcp" ToolTip="Применять Game Filter только к TCP-трафику."/>
-                                        <ComboBoxItem Content="Только UDP" Tag="udp" ToolTip="Применять Game Filter только к UDP-трафику."/>
+                                        <ComboBoxItem Content="Выключен" Tag="disabled" ToolTip="Эффект: дополнительные правила Game Filter для игровых портов не применяются; остальные правила стратегии продолжают работать."/>
+                                        <ComboBoxItem Content="TCP и UDP" Tag="all" ToolTip="Эффект: дополнительные правила Game Filter обрабатывают игровые соединения и по TCP, и по UDP в заданных диапазонах портов."/>
+                                        <ComboBoxItem Content="Только TCP" Tag="tcp" ToolTip="Эффект: Game Filter обрабатывает только TCP-порты; UDP-трафик этим фильтром не затрагивается."/>
+                                        <ComboBoxItem Content="Только UDP" Tag="udp" ToolTip="Эффект: Game Filter обрабатывает только UDP-порты; TCP-трафик этим фильтром не затрагивается."/>
                                     </ComboBox>
                                     <Button x:Name="SaveGameButton" Grid.Column="1" Content="Применить" ToolTip="Сохранить выбранный режим Game Filter в файл настроек." Style="{StaticResource SubtleButton}" Margin="8,0,0,0" Padding="11,8"/>
                                 </Grid>
@@ -348,10 +348,10 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
                                 <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                     <ComboBox x:Name="YoutubeCombo" Grid.Column="0" Height="38" ToolTip="Выберите режим обработки WebSocket для YouTube. После изменения перезапустите стратегию.">
-                                        <ComboBoxItem Content="Отключено" Tag="disabled" ToolTip="Не использовать дополнительный режим YouTube WS."/>
-                                        <ComboBoxItem Content="WS Fake" Tag="ws-fake" ToolTip="Выбрать режим WS Fake."/>
-                                        <ComboBoxItem Content="WS Disorder" Tag="ws-disorder" ToolTip="Выбрать режим WS Disorder."/>
-                                        <ComboBoxItem Content="WS Disorder 2" Tag="ws-disorder2" ToolTip="Выбрать вариант WS Disorder 2."/>
+                                        <ComboBoxItem Content="Отключено" Tag="disabled" ToolTip="Эффект: дополнительный профиль для соединений с googlevideo.com выключен; остальные правила стратегии остаются активны."/>
+                                        <ComboBoxItem Content="WS Fake" Tag="ws-fake" ToolTip="Эффект: профиль googlevideo.com использует Fake-последовательности и MultiDisorder для начального TLS-запроса. Может помочь при проблемах с загрузкой видео."/>
+                                        <ComboBoxItem Content="WS Disorder" Tag="ws-disorder" ToolTip="Эффект: профиль googlevideo.com использует вариант MultiDisorder для изменения обработки фрагментов начального TLS-запроса."/>
+                                        <ComboBoxItem Content="WS Disorder 2" Tag="ws-disorder2" ToolTip="Эффект: профиль googlevideo.com использует альтернативный вариант MultiDisorder с другими точками обработки TLS-запроса."/>
                                     </ComboBox>
                                     <Button x:Name="SaveYoutubeButton" Grid.Column="1" Content="Сохранить" ToolTip="Сохранить выбранный режим YouTube WS в файл настроек." Style="{StaticResource SubtleButton}" Margin="8,0,0,0" Padding="11,8"/>
                                 </Grid>
@@ -518,31 +518,31 @@ function Update-SettingsHints {
     $game = Read-GameSettings
     switch ([string]$GameModeCombo.SelectedValue) {
         'all' {
-            $GameModeHint.Text = "Эффект: Game Filter будет обрабатывать TCP-порты $($game.Tcp) и UDP-порты $($game.Udp). Это может помочь играм и приложениям, использующим оба протокола."
+            $GameModeHint.Text = "Эффект: Game Filter будет обрабатывать TCP-порты $($game.Tcp) и UDP-порты $($game.Udp). Это может помочь играм и приложениям, использующим оба протокола. Нажмите «Применить» и перезапустите стратегию."
         }
         'tcp' {
-            $GameModeHint.Text = "Эффект: Game Filter будет обрабатывать только TCP-порты $($game.Tcp). UDP-трафик останется вне этого фильтра."
+            $GameModeHint.Text = "Эффект: Game Filter будет обрабатывать только TCP-порты $($game.Tcp). UDP-трафик останется вне этого фильтра. Нажмите «Применить» и перезапустите стратегию."
         }
         'udp' {
-            $GameModeHint.Text = "Эффект: Game Filter будет обрабатывать только UDP-порты $($game.Udp). TCP-трафик останется вне этого фильтра."
+            $GameModeHint.Text = "Эффект: Game Filter будет обрабатывать только UDP-порты $($game.Udp). TCP-трафик останется вне этого фильтра. Нажмите «Применить» и перезапустите стратегию."
         }
         default {
-            $GameModeHint.Text = 'Эффект: дополнительные правила Game Filter для игровых портов не применяются. Остальные правила выбранной стратегии продолжают действовать.'
+            $GameModeHint.Text = 'Эффект: дополнительные правила Game Filter для игровых портов не применяются. Остальные правила выбранной стратегии продолжают действовать. Нажмите «Применить» и перезапустите стратегию.'
         }
     }
 
     $ipMode = Get-IpSetMode
     switch ($ipMode) {
         'loaded' {
-            $IpSetHint.Text = 'Сейчас loaded: IPSet-правила применяются только к адресам из ipset-all.txt. Следующее нажатие переключит режим на none и отключит совпадения по IP-списку.'
+            $IpSetHint.Text = 'Сейчас loaded: IPSet-правила применяются только к адресам из ipset-all.txt. Следующее нажатие переключит режим на none и отключит совпадения по IP-списку. После смены перезапустите стратегию.'
             $IpSetButton.ToolTip = 'Следующее нажатие выберет none: IPSet-правила перестанут совпадать с IP-адресами из списка. Доменные правила продолжат работать.'
         }
         'none' {
-            $IpSetHint.Text = 'Сейчас none: IPSet-правила не выбирают IP-адреса. Следующее нажатие включит any — под IPSet-правила попадут все IP-адреса, что может мешать открытию некоторых сайтов.'
+            $IpSetHint.Text = 'Сейчас none: IPSet-правила не выбирают IP-адреса. Следующее нажатие включит any — под IPSet-правила попадут все IP-адреса, что может мешать открытию некоторых сайтов. После смены перезапустите стратегию.'
             $IpSetButton.ToolTip = 'Следующее нажатие выберет any: IPSet-правила будут применяться ко всем IP-адресам. Это может вызвать проблемы с доступом к отдельным ресурсам.'
         }
         'any' {
-            $IpSetHint.Text = 'Сейчас any: под IPSet-правила попадают любые IP-адреса. Это может мешать открытию некоторых сайтов. Следующее нажатие восстановит загруженный список IP.'
+            $IpSetHint.Text = 'Сейчас any: под IPSet-правила попадают любые IP-адреса. Это может мешать открытию некоторых сайтов. Следующее нажатие восстановит загруженный список IP. После смены перезапустите стратегию.'
             $IpSetButton.ToolTip = 'Следующее нажатие вернёт loaded: IPSet-правила снова будут применяться только к адресам из сохранённого ipset-all.txt.'
         }
         default {
@@ -553,16 +553,16 @@ function Update-SettingsHints {
 
     switch ([string]$YoutubeCombo.SelectedValue) {
         'ws-fake' {
-            $YoutubeHint.Text = 'Эффект: для TCP-соединений к googlevideo.com включится профиль с Fake-последовательностями и MultiDisorder для начального TLS-запроса. Может помочь при проблемах с загрузкой видео; результат зависит от сети.'
+            $YoutubeHint.Text = 'Эффект: для TCP/443 к googlevideo.com включится профиль с Fake-последовательностями и MultiDisorder для начального TLS-запроса. Может помочь при проблемах с загрузкой видео; результат зависит от сети. Нажмите «Сохранить» и перезапустите стратегию.'
         }
         'ws-disorder' {
-            $YoutubeHint.Text = 'Эффект: для googlevideo.com включится дополнительный профиль MultiDisorder — альтернативный способ менять обработку фрагментов начального TLS-запроса. Может помочь при проблемах с загрузкой видео.'
+            $YoutubeHint.Text = 'Эффект: для TCP/443 к googlevideo.com включится профиль MultiDisorder — альтернативный способ обработки фрагментов начального TLS-запроса. Может помочь при проблемах с загрузкой видео. Нажмите «Сохранить» и перезапустите стратегию.'
         }
         'ws-disorder2' {
-            $YoutubeHint.Text = 'Эффект: для googlevideo.com включится второй вариант MultiDisorder с другими точками обработки TLS-запроса. Это альтернативный профиль для проверки, если предыдущий режим не помог.'
+            $YoutubeHint.Text = 'Эффект: для TCP/443 к googlevideo.com включится второй вариант MultiDisorder с другими точками обработки TLS-запроса. Это альтернативный профиль, который стоит проверить, если первый не помог. Нажмите «Сохранить» и перезапустите стратегию.'
         }
         default {
-            $YoutubeHint.Text = 'Эффект: дополнительный профиль YouTube для googlevideo.com отключён. Остальные правила выбранной стратегии остаются активны.'
+            $YoutubeHint.Text = 'Эффект: дополнительный профиль YouTube для googlevideo.com отключён. Остальные правила выбранной стратегии остаются активны. Нажмите «Сохранить» и перезапустите стратегию.'
         }
     }
 }
