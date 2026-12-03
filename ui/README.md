@@ -33,6 +33,12 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File .\ui\ZapretUI.ps1
 - Используйте только файлы из проверенного исходного репозитория. WinDivert — системный драйвер фильтрации трафика; антивирус может помечать его как потенциально нежелательный инструмент.
 - Для совместимости с исходными BAT-файлами предпочтителен путь установки без кириллицы и специальных символов, например C:\Zapret.
 
+## Фоновая проверка обновлений
+
+Проверка обновлений выполняется отдельным скрытым процессом PowerShell (`ui/CheckUpdates.ps1`). Главное окно получает его результат через JSON-файл и DispatcherTimer. Это изолирует сетевой запрос от WPF-потока и предотвращает ошибки отсутствующего PowerShell runspace в фоновых .NET-потоках.
+
+При ручной проверке результат по-прежнему отображается в журнале и системном уведомлении. Фоновая проверка выполняется при запуске и затем каждые 30 минут, если включён соответствующий переключатель.
+
 ### Windows PowerShell 5.1 encoding
 
 `ZapretUI.ps1` is stored as UTF-8 with BOM. Keep this byte-order mark when editing or saving the file; Windows PowerShell 5.1 can misread UTF-8 scripts without BOM and report misleading parser errors around Cyrillic text.
