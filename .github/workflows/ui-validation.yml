@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/wpf-control-panel
+      - feature/exe-installer-launcher
   pull_request:
     branches:
       - main
@@ -26,6 +27,15 @@ jobs:
           if ($errors.Count -gt 0) {
             $errors | Format-List
             throw "ZapretUI.ps1 has PowerShell parser errors."
+          }
+
+          $workerPath = Join-Path $PWD 'ui\CheckUpdates.ps1'
+          $workerTokens = $null
+          $workerErrors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile($workerPath, [ref]$workerTokens, [ref]$workerErrors) | Out-Null
+          if ($workerErrors.Count -gt 0) {
+            $workerErrors | Format-List
+            throw "CheckUpdates.ps1 has PowerShell parser errors."
           }
 
           $source = Get-Content -LiteralPath $path -Raw -Encoding UTF8
