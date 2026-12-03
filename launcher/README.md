@@ -6,7 +6,7 @@
 
 GitHub Actions → **Build Zapret Launcher** → **Run workflow** → укажите новую версию (например `1.0.0`). После успешной сборки скачайте `Zapret-Setup.exe` из созданного GitHub Release.
 
-EXE собирается self-contained для Windows x64, отдельная установка .NET Runtime не требуется. Для локальной сборки нужен .NET 8 SDK:
+EXE собирается self-contained для Windows x64, отдельная установка .NET Runtime не требуется. В исполняемый файл встроена фирменная иконка Zapret Control. Для локальной сборки нужен .NET 8 SDK:
 
 ```powershell
 dotnet publish launcher/ZapretLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
