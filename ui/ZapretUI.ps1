@@ -466,7 +466,13 @@ function Update-Status {
     $DriverValue.Text = $driverState
 
     $installed = Get-InstalledStrategy
-    $StrategyValue.Text = if ($installed) { $installed } elseif ($StrategyCombo.SelectedItem) { 'Ручной запуск' } else { 'Не выбрана' }
+    if ($installed) {
+        $StrategyValue.Text = $installed
+    } elseif ($processRunning) {
+        $StrategyValue.Text = 'Ручной запуск'
+    } else {
+        $StrategyValue.Text = 'Не запущена'
+    }
 
     if ($active) {
         $StatusHeadline.Text = 'Zapret активен'
