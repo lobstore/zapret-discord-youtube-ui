@@ -334,6 +334,7 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
                                     </ComboBox>
                                     <Button x:Name="SaveGameButton" Grid.Column="1" Content="Применить" ToolTip="Сохранить выбранный режим Game Filter в файл настроек." Style="{StaticResource SubtleButton}" Margin="8,0,0,0" Padding="11,8"/>
                                 </Grid>
+                                <TextBlock x:Name="GameModeHint" Text="Здесь появится эффект выбранного режима Game Filter." Foreground="#8299AC" FontSize="10" TextWrapping="Wrap" Margin="0,6,0,0"/>
                                 <Grid Margin="0,13,0,0">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                     <StackPanel>
@@ -342,6 +343,7 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
                                     </StackPanel>
                                     <Button x:Name="IpSetButton" Grid.Column="1" Content="Переключить" ToolTip="Переключает IPSet между загруженным списком, режимом none и режимом any. Исходный список сохраняется в резервной копии." Style="{StaticResource SubtleButton}" VerticalAlignment="Bottom" Padding="11,8"/>
                                 </Grid>
+                                <TextBlock x:Name="IpSetHint" Text="Здесь появится эффект текущего режима IPSet." Foreground="#8299AC" FontSize="10" TextWrapping="Wrap" Margin="0,6,0,0"/>
                                 <TextBlock Text="YOUTUBE WS" Foreground="#7590A5" FontSize="9" FontWeight="Bold" Margin="0,14,0,5"/>
                                 <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -353,6 +355,7 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
                                     </ComboBox>
                                     <Button x:Name="SaveYoutubeButton" Grid.Column="1" Content="Сохранить" ToolTip="Сохранить выбранный режим YouTube WS в файл настроек." Style="{StaticResource SubtleButton}" Margin="8,0,0,0" Padding="11,8"/>
                                 </Grid>
+                                <TextBlock x:Name="YoutubeHint" Text="Здесь появится эффект выбранного профиля YouTube WS." Foreground="#8299AC" FontSize="10" TextWrapping="Wrap" Margin="0,6,0,0"/>
                                 <Button x:Name="AutoUpdateButton" Content="Фоновая проверка обновлений: —" ToolTip="Включить или выключить автоматическую проверку релизов GitHub при запуске и затем каждые 30 минут. При обнаружении новой версии появится уведомление." Style="{StaticResource SubtleButton}" HorizontalContentAlignment="Left" Margin="0,14,0,0"/>
                                 <Grid Margin="0,8,0,0">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -409,7 +412,7 @@ $window = [Windows.Markup.XamlReader]::Load($reader)
 $names = @(
     'HeaderStatus','HeaderDot','HeaderStatusText','RefreshButton','StatusHeadline','StatusDescription','StatusTag','StatusTagText',
     'ServiceValue','ProcessValue','DriverValue','StrategyValue','StrategyCombo','StrategyHint','LaunchButton','StopButton',
-    'GameModeCombo','SaveGameButton','IpSetValue','IpSetButton','YoutubeCombo','SaveYoutubeButton','AutoUpdateButton','CheckNowButton','StartupButton',
+    'GameModeCombo','GameModeHint','SaveGameButton','IpSetValue','IpSetButton','IpSetHint','YoutubeCombo','YoutubeHint','SaveYoutubeButton','AutoUpdateButton','CheckNowButton','StartupButton',
     'ServiceButton','DiagnosticsButton','TestsButton','OpenFolderButton','LogList','ClearLogButton',
     'NavHome','NavSettings','NavLogs','SidebarService','SidebarFolder','MainScroll'
 )
@@ -511,11 +514,65 @@ function Set-ComboSelection {
     $Combo.SelectedIndex = 0
 }
 
+function Update-SettingsHints {
+    $game = Read-GameSettings
+    switch ([string]$GameModeCombo.SelectedValue) {
+        'all' {
+            $GameModeHint.Text = "Эффект: Game Filter будет обрабатывать TCP-порты $($game.Tcp) и UDP-порты $($game.Udp). Это может помочь играм и приложениям, использующим оба протокола."
+        }
+        'tcp' {
+            $GameModeHint.Text = "Эффект: Game Filter будет обрабатывать только TCP-порты $($game.Tcp). UDP-трафик останется вне этого фильтра."
+        }
+        'udp' {
+            $GameModeHint.Text = "Эффект: Game Filter будет обрабатывать только UDP-порты $($game.Udp). TCP-трафик останется вне этого фильтра."
+        }
+        default {
+            $GameModeHint.Text = 'Эффект: дополнительные правила Game Filter для игровых портов не применяются. Остальные правила выбранной стратегии продолжают действовать.'
+        }
+    }
+
+    $ipMode = Get-IpSetMode
+    switch ($ipMode) {
+        'loaded' {
+            $IpSetHint.Text = 'Сейчас loaded: IPSet-правила применяются только к адресам из ipset-all.txt. Следующее нажатие переключит режим на none и отключит совпадения по IP-списку.'
+            $IpSetButton.ToolTip = 'Следующее нажатие выберет none: IPSet-правила перестанут совпадать с IP-адресами из списка. Доменные правила продолжат работать.'
+        }
+        'none' {
+            $IpSetHint.Text = 'Сейчас none: IPSet-правила не выбирают IP-адреса. Следующее нажатие включит any — под IPSet-правила попадут все IP-адреса, что может мешать открытию некоторых сайтов.'
+            $IpSetButton.ToolTip = 'Следующее нажатие выберет any: IPSet-правила будут применяться ко всем IP-адресам. Это может вызвать проблемы с доступом к отдельным ресурсам.'
+        }
+        'any' {
+            $IpSetHint.Text = 'Сейчас any: под IPSet-правила попадают любые IP-адреса. Это может мешать открытию некоторых сайтов. Следующее нажатие восстановит загруженный список IP.'
+            $IpSetButton.ToolTip = 'Следующее нажатие вернёт loaded: IPSet-правила снова будут применяться только к адресам из сохранённого ipset-all.txt.'
+        }
+        default {
+            $IpSetHint.Text = 'Состояние IPSet не распознано. Проверьте файл lists/ipset-all.txt.'
+            $IpSetButton.ToolTip = 'Переключить режим IPSet Filter.'
+        }
+    }
+
+    switch ([string]$YoutubeCombo.SelectedValue) {
+        'ws-fake' {
+            $YoutubeHint.Text = 'Эффект: для TCP-соединений к googlevideo.com включится профиль с Fake-последовательностями и MultiDisorder для начального TLS-запроса. Может помочь при проблемах с загрузкой видео; результат зависит от сети.'
+        }
+        'ws-disorder' {
+            $YoutubeHint.Text = 'Эффект: для googlevideo.com включится дополнительный профиль MultiDisorder — альтернативный способ менять обработку фрагментов начального TLS-запроса. Может помочь при проблемах с загрузкой видео.'
+        }
+        'ws-disorder2' {
+            $YoutubeHint.Text = 'Эффект: для googlevideo.com включится второй вариант MultiDisorder с другими точками обработки TLS-запроса. Это альтернативный профиль для проверки, если предыдущий режим не помог.'
+        }
+        default {
+            $YoutubeHint.Text = 'Эффект: дополнительный профиль YouTube для googlevideo.com отключён. Остальные правила выбранной стратегии остаются активны.'
+        }
+    }
+}
+
 function Update-SettingsControls {
     $game = Read-GameSettings
     Set-ComboSelection $GameModeCombo $game.Mode
     $IpSetValue.Text = Get-IpSetLabel (Get-IpSetMode)
     Set-ComboSelection $YoutubeCombo (Get-YoutubeMode)
+    Update-SettingsHints
     $AutoUpdateButton.Content = if (Test-Path $UpdateFlag) { 'Фоновая проверка обновлений: включена' } else { 'Фоновая проверка обновлений: выключена' }
     $StartupButton.Content = if (Test-StartupTask) { 'Автозапуск: включён' } else { 'Автозапуск: выключен' }
     $CheckNowButton.IsEnabled = -not $script:UpdateCheckInProgress
@@ -830,11 +887,19 @@ function Open-ServiceMenu {
 
 $strategies = Get-Strategies
 foreach ($file in $strategies) { [void]$StrategyCombo.Items.Add($file.Name) }
+$StrategyCombo.Add_SelectionChanged({
+    $selectedStrategy = [string]$StrategyCombo.SelectedItem
+    if (-not [string]::IsNullOrWhiteSpace($selectedStrategy)) {
+        $StrategyHint.Text = "Будет запущен файл '$selectedStrategy' вручную с правами администратора. Выбор не устанавливает службу и не включает автозапуск."
+    }
+})
 if ($StrategyCombo.Items.Count -gt 0) { $StrategyCombo.SelectedIndex = 0 }
 else { $StrategyCombo.IsEnabled = $false; $LaunchButton.IsEnabled = $false }
 
 $GameModeCombo.SelectedValuePath = 'Tag'
 $YoutubeCombo.SelectedValuePath = 'Tag'
+$GameModeCombo.Add_SelectionChanged({ Update-SettingsHints })
+$YoutubeCombo.Add_SelectionChanged({ Update-SettingsHints })
 Update-SettingsControls
 
 $LaunchButton.Add_Click({
