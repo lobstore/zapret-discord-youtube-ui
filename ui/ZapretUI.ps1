@@ -35,6 +35,7 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 
 
 # Only one elevated UI process may run per interactive Windows session.
+Add-Type -AssemblyName System.Windows.Forms
 $script:InstanceMutex = $null
 $createdNewInstanceMutex = $false
 try {
@@ -538,7 +539,7 @@ $names = @(
     'ServiceValue','ProcessValue','DriverValue','StrategyValue','StrategyCombo','StrategyHint','LaunchButton','StopButton',
     'GameModeCombo','GameModeHint','SaveGameButton','IpSetValue','IpSetButton','IpSetHint','YoutubeCombo','YoutubeHint','SaveYoutubeButton','AutoUpdateButton','StartMinimizedButton','CheckNowButton','StartupButton',
     'ServiceButton','DiagnosticsButton','TestsButton','OpenFolderButton','LogList','ClearLogButton',
-    'NavHome','NavSettings','NavLogs','SidebarService','SidebarFolder','MainScroll',
+    'NavHome','NavSettings','NavLogs','SidebarService','SidebarFolder','MainScroll','ContentStack',
     'PageEyebrow','PageTitle','PageDescription','StatusCard','MetricsGrid','StrategySection','AppearanceCard','FooterText',
     'ThemeCombo','FontFamilyCombo','FontScaleCombo','AppearanceHint'
 )
