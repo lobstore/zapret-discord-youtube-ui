@@ -649,7 +649,10 @@ $script:UpdateCheckInProgress = $false
 $script:ExitRequested = $false
 $script:TrayReleaseUrl = $null
 $script:NotifyIcon = $null
-$script:UpdateWorker = $null
+$script:UpdateProcess = $null
+$script:UpdateResultPath = $null
+$script:UpdateManual = $false
+$script:UpdatePollTimer = $null
 $script:StatusTimer = $null
 $script:UpdateTimer = $null
 $script:StartupCheckTimer = $null
@@ -703,11 +706,115 @@ function Start-BackgroundUpdateCheck {
 
     if ($script:UpdateCheckInProgress) { return }
     if (-not $Manual -and -not (Test-Path $UpdateFlag)) { return }
-    if (-not $script:UpdateWorker) { return }
 
-    $script:UpdateCheckInProgress = $true
+    $workerScript = Join-Path $PSScriptRoot 'CheckUpdates.ps1'
+    if (-not (Test-Path -LiteralPath $workerScript)) {
+        Write-Log 'Не найден ui\CheckUpdates.ps1. Обновите файлы приложения.'
+        if ($Manual) { Show-TrayNotice 'Zapret Control' 'Не найден сценарий проверки обновлений.' }
+        return
+    }
+
+    try {
+        if (-not (Test-Path $script:AppDataDir)) {
+            New-Item -ItemType Directory -Path $script:AppDataDir -Force | Out-Null
+        }
+
+        $script:UpdateResultPath = Join-Path $script:AppDataDir ('update-check-' + [Guid]::NewGuid().ToString('N') + '.json')
+        $script:UpdateManual = [bool]$Manual
+        $powerShellExe = Join-Path $PSHOME 'powershell.exe'
+        $arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "' +
+            $workerScript + '" -RootDir "' + $script:RootDir + '" -ResultPath "' + $script:UpdateResultPath + '"'
+        if ($Manual) { $arguments += ' -Manual' }
+
+        $script:UpdateProcess = Start-Process -FilePath $powerShellExe -ArgumentList $arguments -WorkingDirectory $script:RootDir -WindowStyle Hidden -PassThru -ErrorAction Stop
+        $script:UpdateCheckInProgress = $true
+        Update-SettingsControls
+        if ($script:UpdatePollTimer) { $script:UpdatePollTimer.Start() }
+        Write-Log 'Запущена проверка обновлений в отдельном процессе.'
+    } catch {
+        $script:UpdateCheckInProgress = $false
+        Update-SettingsControls
+        Write-Log "Не удалось запустить проверку обновлений: $($_.Exception.Message)"
+        if ($Manual) { Show-TrayNotice 'Zapret Control' 'Не удалось запустить проверку обновлений.' }
+    }
+}
+
+function Complete-BackgroundUpdateCheck {
+    param([object]$Result)
+
+    $script:UpdateCheckInProgress = $false
     Update-SettingsControls
-    $script:UpdateWorker.RunWorkerAsync([bool]$Manual)
+
+    if (-not $Result -or -not $Result.Ok) {
+        $errorMessage = if ($Result -and $Result.Error) { [string]$Result.Error } else { 'Фоновый процесс не вернул результат.' }
+        Write-Log "Проверка обновлений не удалась: $errorMessage"
+        if ($script:UpdateManual) {
+            Show-TrayNotice 'Zapret Control' 'Не удалось проверить обновления. Проверьте подключение к интернету.'
+        }
+        return
+    }
+
+    if ($Result.IsNewer) {
+        $lastNotified = ''
+        if (Test-Path $script:LastNotifiedVersionFile) {
+            $lastNotified = (Get-Content -LiteralPath $script:LastNotifiedVersionFile -Raw -ErrorAction SilentlyContinue).Trim()
+        }
+
+        if ($script:UpdateManual -or $lastNotified -ne $Result.RemoteVersion) {
+            if (-not (Test-Path $script:AppDataDir)) {
+                New-Item -ItemType Directory -Path $script:AppDataDir -Force | Out-Null
+            }
+            [IO.File]::WriteAllText($script:LastNotifiedVersionFile, [string]$Result.RemoteVersion, [Text.Encoding]::UTF8)
+            Show-TrayNotice 'Доступно обновление Zapret' ("Установлена версия {0}, доступна {1}. Нажмите на уведомление, чтобы открыть релиз." -f $Result.LocalVersion, $Result.RemoteVersion) ([string]$Result.ReleaseUrl)
+            Write-Log "Найдена новая версия $($Result.RemoteVersion)."
+        } else {
+            Write-Log "Новая версия $($Result.RemoteVersion) уже была показана ранее."
+        }
+    } elseif ($script:UpdateManual) {
+        Show-TrayNotice 'Zapret Control' ("Установлена последняя версия {0}." -f $Result.LocalVersion)
+        Write-Log 'Обновлений не найдено.'
+    } else {
+        Write-Log "Проверка обновлений завершена. Установлена версия $($Result.LocalVersion)."
+    }
+}
+
+function Poll-BackgroundUpdateCheck {
+    if (-not $script:UpdateProcess) { return }
+    try {
+        if (-not $script:UpdateProcess.HasExited) { return }
+    } catch {
+        return
+    }
+
+    if ($script:UpdatePollTimer) { $script:UpdatePollTimer.Stop() }
+    $exitCode = $script:UpdateProcess.ExitCode
+    $script:UpdateProcess.Dispose()
+    $script:UpdateProcess = $null
+
+    $result = $null
+    try {
+        if (Test-Path -LiteralPath $script:UpdateResultPath) {
+            $json = [IO.File]::ReadAllText($script:UpdateResultPath)
+            if (-not [string]::IsNullOrWhiteSpace($json)) {
+                $result = $json | ConvertFrom-Json -ErrorAction Stop
+            }
+        }
+    } catch {
+        $result = [pscustomobject]@{ Ok = $false; Error = $_.Exception.Message }
+    } finally {
+        if ($script:UpdateResultPath) {
+            Remove-Item -LiteralPath $script:UpdateResultPath -Force -ErrorAction SilentlyContinue
+        }
+        $script:UpdateResultPath = $null
+    }
+
+    if (-not $result) {
+        $result = [pscustomobject]@{
+            Ok = $false
+            Error = "Процесс проверки завершился с кодом $exitCode без результата."
+        }
+    }
+    Complete-BackgroundUpdateCheck $result
 }
 
 function Initialize-TrayIcon {
@@ -763,6 +870,8 @@ public static class ZapretTrayNative {
         $script:ExitRequested = $true
         if ($script:StatusTimer) { $script:StatusTimer.Stop() }
         if ($script:UpdateTimer) { $script:UpdateTimer.Stop() }
+        if ($script:UpdatePollTimer) { $script:UpdatePollTimer.Stop() }
+        if ($script:UpdateProcess -and -not $script:UpdateProcess.HasExited) { try { $script:UpdateProcess.Kill() } catch { } }
         if ($script:NotifyIcon) {
             $script:NotifyIcon.Visible = $false
             $script:NotifyIcon.Dispose()
@@ -789,92 +898,10 @@ public static class ZapretTrayNative {
     $script:TrayMenu = $menu
 }
 
-function Initialize-UpdateWorker {
-    $script:UpdateWorker = New-Object System.ComponentModel.BackgroundWorker
-
-    $script:UpdateWorker.add_DoWork({
-        param($sender, $eventArgs)
-        $manualCheck = [bool]$eventArgs.Argument
-        try {
-            $serviceFile = Join-Path $script:RootDir 'service.bat'
-            $serviceText = [IO.File]::ReadAllText($serviceFile)
-            if ($serviceText -notmatch '(?im)^\s*set\s+"LOCAL_VERSION=([^"]+)"') {
-                throw 'Не удалось определить локальную версию из service.bat.'
-            }
-            $localVersionText = $matches[1].Trim()
-
-            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-            $headers = @{ 'User-Agent' = 'Zapret-Control-Center'; 'Accept' = 'application/vnd.github+json' }
-            $release = Invoke-RestMethod -Uri 'https://api.github.com/repos/Flowseal/zapret-discord-youtube/releases/latest' -Headers $headers -TimeoutSec 12 -ErrorAction Stop
-            $remoteVersionText = ([string]$release.tag_name).Trim().TrimStart('v')
-            if ([string]::IsNullOrWhiteSpace($remoteVersionText)) { throw 'GitHub не вернул номер последнего релиза.' }
-
-            $localVersion = [Version]$localVersionText.TrimStart('v')
-            $remoteVersion = [Version]$remoteVersionText
-            $eventArgs.Result = [pscustomobject]@{
-                Ok = $true
-                Manual = $manualCheck
-                LocalVersion = $localVersionText
-                RemoteVersion = $remoteVersionText
-                IsNewer = ($remoteVersion -gt $localVersion)
-                ReleaseUrl = [string]$release.html_url
-                Error = $null
-            }
-        } catch {
-            $eventArgs.Result = [pscustomobject]@{
-                Ok = $false
-                Manual = $manualCheck
-                LocalVersion = $null
-                RemoteVersion = $null
-                IsNewer = $false
-                ReleaseUrl = $null
-                Error = $_.Exception.Message
-            }
-        }
-    })
-
-    $script:UpdateWorker.add_RunWorkerCompleted({
-        param($sender, $eventArgs)
-        $script:UpdateCheckInProgress = $false
-        Update-SettingsControls
-
-        if ($eventArgs.Error) {
-            Write-Log "Ошибка фоновой проверки обновлений: $($eventArgs.Error.Message)"
-            return
-        }
-
-        $result = $eventArgs.Result
-        if (-not $result.Ok) {
-            Write-Log "Проверка обновлений не удалась: $($result.Error)"
-            if ($result.Manual) {
-                Show-TrayNotice 'Zapret Control' 'Не удалось проверить обновления. Проверьте подключение к интернету.'
-            }
-            return
-        }
-
-        if ($result.IsNewer) {
-            $lastNotified = ''
-            if (Test-Path $script:LastNotifiedVersionFile) {
-                $lastNotified = (Get-Content -LiteralPath $script:LastNotifiedVersionFile -Raw -ErrorAction SilentlyContinue).Trim()
-            }
-
-            if ($result.Manual -or $lastNotified -ne $result.RemoteVersion) {
-                if (-not (Test-Path $script:AppDataDir)) {
-                    New-Item -ItemType Directory -Path $script:AppDataDir -Force | Out-Null
-                }
-                [IO.File]::WriteAllText($script:LastNotifiedVersionFile, $result.RemoteVersion, [Text.Encoding]::UTF8)
-                Show-TrayNotice 'Доступно обновление Zapret' ("Установлена версия {0}, доступна {1}. Нажмите на уведомление, чтобы открыть релиз." -f $result.LocalVersion, $result.RemoteVersion) $result.ReleaseUrl
-                Write-Log "Найдена новая версия $($result.RemoteVersion)."
-            } else {
-                Write-Log "Новая версия $($result.RemoteVersion) уже была показана ранее."
-            }
-        } elseif ($result.Manual) {
-            Show-TrayNotice 'Zapret Control' ("Установлена последняя версия {0}." -f $result.LocalVersion)
-            Write-Log 'Обновлений не найдено.'
-        } else {
-            Write-Log "Проверка обновлений завершена. Установлена версия $($result.LocalVersion)."
-        }
-    })
+function Initialize-UpdatePolling {
+    $script:UpdatePollTimer = New-Object System.Windows.Threading.DispatcherTimer
+    $script:UpdatePollTimer.Interval = [TimeSpan]::FromMilliseconds(500)
+    $script:UpdatePollTimer.Add_Tick({ Poll-BackgroundUpdateCheck })
 }
 
 function Open-ServiceMenu {
@@ -1013,7 +1040,7 @@ $NavLogs.Add_Click({ $MainScroll.ScrollToVerticalOffset(1200) })
 
 $script:MainWindow = $window
 Initialize-TrayIcon
-Initialize-UpdateWorker
+Initialize-UpdatePolling
 
 $window.Add_Closing({
     param($sender, $eventArgs)
@@ -1078,6 +1105,8 @@ if ($Background) {
 $script:StatusTimer.Stop()
 $script:UpdateTimer.Stop()
 $script:StartupCheckTimer.Stop()
+if ($script:UpdatePollTimer) { $script:UpdatePollTimer.Stop() }
+if ($script:UpdateProcess -and -not $script:UpdateProcess.HasExited) { try { $script:UpdateProcess.Kill() } catch { } }
 if ($script:NotifyIcon) {
     $script:NotifyIcon.Visible = $false
     $script:NotifyIcon.Dispose()
