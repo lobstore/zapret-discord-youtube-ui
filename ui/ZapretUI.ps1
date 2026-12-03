@@ -1,4 +1,6 @@
-﻿$ErrorActionPreference = 'Stop'
+﻿param([switch]$Background)
+
+$ErrorActionPreference = 'Stop'
 
 if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) {
     Add-Type -AssemblyName System.Windows.Forms
@@ -21,6 +23,7 @@ $principal = New-Object Security.Principal.WindowsPrincipal($identity)
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     $ps = Join-Path $PSHOME 'powershell.exe'
     $args = '-NoProfile -ExecutionPolicy Bypass -STA -File "' + $PSCommandPath + '"'
+    if ($Background) { $args += ' -Background' }
     try {
         Start-Process -FilePath $ps -ArgumentList $args -Verb RunAs -WorkingDirectory $RootDir | Out-Null
     } catch {
@@ -34,6 +37,8 @@ Add-Type -AssemblyName PresentationFramework
 Add-Type -AssemblyName PresentationCore
 Add-Type -AssemblyName WindowsBase
 Add-Type -AssemblyName System.Xaml
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
 
 if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
     [System.Windows.MessageBox]::Show('Не найден service.bat. Поместите папку ui внутрь папки Zapret.', 'Zapret Control', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Error) | Out-Null
@@ -345,8 +350,14 @@ if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
                                     </ComboBox>
                                     <Button x:Name="SaveYoutubeButton" Grid.Column="1" Content="Сохранить" Style="{StaticResource SubtleButton}" Margin="8,0,0,0" Padding="11,8"/>
                                 </Grid>
-                                <Button x:Name="AutoUpdateButton" Content="Автопроверка обновлений: —" Style="{StaticResource SubtleButton}" HorizontalContentAlignment="Left" Margin="0,14,0,0"/>
-                                <TextBlock Text="После смены параметров перезапустите стратегию или переустановите службу." Foreground="#C5A978" FontSize="10" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                                <Button x:Name="AutoUpdateButton" Content="Фоновая проверка обновлений: —" Style="{StaticResource SubtleButton}" HorizontalContentAlignment="Left" Margin="0,14,0,0"/>
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <Button x:Name="CheckNowButton" Grid.Column="0" Content="Проверить сейчас" Style="{StaticResource SubtleButton}" Margin="0,0,4,0"/>
+                                    <Button x:Name="StartupButton" Grid.Column="1" Content="Автозапуск: выключен" Style="{StaticResource SubtleButton}" Margin="4,0,0,0"/>
+                                </Grid>
+                                <TextBlock Text="Закрытие окна сворачивает программу в системный трей. Для полного выхода используйте меню значка Zapret." Foreground="#8299AC" FontSize="10" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                                <TextBlock Text="После смены параметров перезапустите стратегию или переустановите службу." Foreground="#C5A978" FontSize="10" TextWrapping="Wrap" Margin="0,8,0,0"/>
                             </StackPanel>
                         </Border>
                     </Grid>
@@ -395,7 +406,7 @@ $window = [Windows.Markup.XamlReader]::Load($reader)
 $names = @(
     'HeaderStatus','HeaderDot','HeaderStatusText','RefreshButton','StatusHeadline','StatusDescription','StatusTag','StatusTagText',
     'ServiceValue','ProcessValue','DriverValue','StrategyValue','StrategyCombo','StrategyHint','LaunchButton','StopButton',
-    'GameModeCombo','SaveGameButton','IpSetValue','IpSetButton','YoutubeCombo','SaveYoutubeButton','AutoUpdateButton',
+    'GameModeCombo','SaveGameButton','IpSetValue','IpSetButton','YoutubeCombo','SaveYoutubeButton','AutoUpdateButton','CheckNowButton','StartupButton',
     'ServiceButton','DiagnosticsButton','TestsButton','OpenFolderButton','LogList','ClearLogButton',
     'NavHome','NavSettings','NavLogs','SidebarService','SidebarFolder','MainScroll'
 )
@@ -502,7 +513,9 @@ function Update-SettingsControls {
     Set-ComboSelection $GameModeCombo $game.Mode
     $IpSetValue.Text = Get-IpSetLabel (Get-IpSetMode)
     Set-ComboSelection $YoutubeCombo (Get-YoutubeMode)
-    $AutoUpdateButton.Content = if (Test-Path $UpdateFlag) { 'Автопроверка обновлений: включена' } else { 'Автопроверка обновлений: выключена' }
+    $AutoUpdateButton.Content = if (Test-Path $UpdateFlag) { 'Фоновая проверка обновлений: включена' } else { 'Фоновая проверка обновлений: выключена' }
+    $StartupButton.Content = if (Test-StartupTask) { 'Автозапуск: включён' } else { 'Автозапуск: выключен' }
+    $CheckNowButton.IsEnabled = -not $script:UpdateCheckInProgress
 }
 
 function Get-Strategies {
@@ -564,6 +577,239 @@ function Update-Status {
         $HeaderStatus.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#3A2D2D')
         $HeaderDot.Fill = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#E3A46B')
     }
+}
+
+
+
+# App preferences and background services.
+$script:TaskName = 'ZapretControlCenter'
+$script:AppDataDir = Join-Path $env:LOCALAPPDATA 'ZapretControl'
+$script:LastNotifiedVersionFile = Join-Path $script:AppDataDir 'last_notified_version.txt'
+$script:UpdateCheckInProgress = $false
+$script:ExitRequested = $false
+$script:TrayReleaseUrl = $null
+$script:NotifyIcon = $null
+$script:UpdateWorker = $null
+$script:StatusTimer = $null
+$script:UpdateTimer = $null
+
+function Test-StartupTask {
+    try {
+        return ($null -ne (Get-ScheduledTask -TaskName $script:TaskName -ErrorAction SilentlyContinue))
+    } catch { return $false }
+}
+
+function Set-StartupTask {
+    if (Test-StartupTask) {
+        Unregister-ScheduledTask -TaskName $script:TaskName -Confirm:$false -ErrorAction Stop
+        Write-Log 'Автозапуск приложения отключён.'
+        return
+    }
+
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $powershellExe = Join-Path $PSHOME 'powershell.exe'
+    $taskArguments = '-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File "' + $PSCommandPath + '" -Background'
+    $action = New-ScheduledTaskAction -Execute $powershellExe -Argument $taskArguments -WorkingDirectory $RootDir
+    $trigger = New-ScheduledTaskTrigger -AtLogOn -User $identity.Name
+    $principal = New-ScheduledTaskPrincipal -UserId $identity.Name -LogonType Interactive -RunLevel Highest
+    $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
+    Register-ScheduledTask -TaskName $script:TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description 'Zapret Control Center — запуск в системном трее и фоновая проверка релизов.' -Force | Out-Null
+    Write-Log 'Автозапуск приложения включён. При следующем входе Windows оно запустится в системном трее.'
+}
+
+function Show-MainWindow {
+    if (-not $script:MainWindow.IsVisible) {
+        $script:MainWindow.ShowInTaskbar = $true
+        $script:MainWindow.Show()
+    }
+    $script:MainWindow.ShowInTaskbar = $true
+    $script:MainWindow.WindowState = [System.Windows.WindowState]::Normal
+    $script:MainWindow.Activate() | Out-Null
+}
+
+function Show-TrayNotice {
+    param([string]$Title, [string]$Message, [string]$Url = $null)
+    if (-not $script:NotifyIcon) { return }
+    $script:TrayReleaseUrl = $Url
+    $script:NotifyIcon.BalloonTipTitle = $Title
+    $script:NotifyIcon.BalloonTipText = $Message
+    $script:NotifyIcon.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+    $script:NotifyIcon.ShowBalloonTip(10000)
+}
+
+function Start-BackgroundUpdateCheck {
+    param([switch]$Manual)
+
+    if ($script:UpdateCheckInProgress) { return }
+    if (-not $Manual -and -not (Test-Path $UpdateFlag)) { return }
+    if (-not $script:UpdateWorker) { return }
+
+    $script:UpdateCheckInProgress = $true
+    Update-SettingsControls
+    $script:UpdateWorker.RunWorkerAsync([bool]$Manual)
+}
+
+function Initialize-TrayIcon {
+    if (-not ('ZapretTrayNative' -as [type])) {
+        Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class ZapretTrayNative {
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool DestroyIcon(IntPtr handle);
+}
+"@
+    }
+
+    $bitmap = New-Object System.Drawing.Bitmap(32, 32)
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $graphics.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+
+    $background = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(21,59,66))
+    $foreground = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(105,224,211))
+    $font = New-Object System.Drawing.Font('Segoe UI', 19, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+    $format = New-Object System.Drawing.StringFormat
+    $format.Alignment = [System.Drawing.StringAlignment]::Center
+    $format.LineAlignment = [System.Drawing.StringAlignment]::Center
+    $graphics.FillEllipse($background, 1, 1, 30, 30)
+    $graphics.DrawString('Z', $font, $foreground, (New-Object System.Drawing.RectangleF(0,0,32,32)), $format)
+
+    $iconHandle = $bitmap.GetHicon()
+    $trayIconImage = [System.Drawing.Icon]::FromHandle($iconHandle).Clone()
+    [void][ZapretTrayNative]::DestroyIcon($iconHandle)
+
+    $format.Dispose()
+    $font.Dispose()
+    $background.Dispose()
+    $foreground.Dispose()
+    $graphics.Dispose()
+    $bitmap.Dispose()
+
+    $menu = New-Object System.Windows.Forms.ContextMenuStrip
+    $showItem = $menu.Items.Add('Открыть Zapret Control')
+    $checkItem = $menu.Items.Add('Проверить обновления')
+    [void]$menu.Items.Add('-')
+    $exitItem = $menu.Items.Add('Выход')
+
+    $showItem.Add_Click({ Show-MainWindow })
+    $checkItem.Add_Click({ Start-BackgroundUpdateCheck -Manual })
+    $exitItem.Add_Click({
+        $script:ExitRequested = $true
+        if ($script:StatusTimer) { $script:StatusTimer.Stop() }
+        if ($script:UpdateTimer) { $script:UpdateTimer.Stop() }
+        if ($script:NotifyIcon) {
+            $script:NotifyIcon.Visible = $false
+            $script:NotifyIcon.Dispose()
+            $script:NotifyIcon = $null
+        }
+        $script:MainWindow.Close()
+        [System.Windows.Threading.Dispatcher]::CurrentDispatcher.BeginInvokeShutdown([System.Windows.Threading.DispatcherPriority]::Background)
+    })
+
+    $script:NotifyIcon = New-Object System.Windows.Forms.NotifyIcon
+    $script:NotifyIcon.Icon = $trayIconImage
+    $script:NotifyIcon.Text = 'Zapret Control — работает в фоне'
+    $script:NotifyIcon.ContextMenuStrip = $menu
+    $script:NotifyIcon.Visible = $true
+    $script:NotifyIcon.Add_DoubleClick({ Show-MainWindow })
+    $script:NotifyIcon.Add_BalloonTipClicked({
+        if ($script:TrayReleaseUrl) {
+            Start-Process -FilePath $script:TrayReleaseUrl | Out-Null
+        } else {
+            Show-MainWindow
+        }
+    })
+    $script:TrayIconImage = $trayIconImage
+    $script:TrayMenu = $menu
+}
+
+function Initialize-UpdateWorker {
+    $script:UpdateWorker = New-Object System.ComponentModel.BackgroundWorker
+
+    $script:UpdateWorker.add_DoWork({
+        param($sender, $eventArgs)
+        $manualCheck = [bool]$eventArgs.Argument
+        try {
+            $serviceFile = Join-Path $script:RootDir 'service.bat'
+            $serviceText = [IO.File]::ReadAllText($serviceFile)
+            if ($serviceText -notmatch '(?im)^\s*set\s+"LOCAL_VERSION=([^"]+)"') {
+                throw 'Не удалось определить локальную версию из service.bat.'
+            }
+            $localVersionText = $matches[1].Trim()
+
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            $headers = @{ 'User-Agent' = 'Zapret-Control-Center'; 'Accept' = 'application/vnd.github+json' }
+            $release = Invoke-RestMethod -Uri 'https://api.github.com/repos/Flowseal/zapret-discord-youtube/releases/latest' -Headers $headers -TimeoutSec 12 -ErrorAction Stop
+            $remoteVersionText = ([string]$release.tag_name).Trim().TrimStart('v')
+            if ([string]::IsNullOrWhiteSpace($remoteVersionText)) { throw 'GitHub не вернул номер последнего релиза.' }
+
+            $localVersion = [Version]$localVersionText.TrimStart('v')
+            $remoteVersion = [Version]$remoteVersionText
+            $eventArgs.Result = [pscustomobject]@{
+                Ok = $true
+                Manual = $manualCheck
+                LocalVersion = $localVersionText
+                RemoteVersion = $remoteVersionText
+                IsNewer = ($remoteVersion -gt $localVersion)
+                ReleaseUrl = [string]$release.html_url
+                Error = $null
+            }
+        } catch {
+            $eventArgs.Result = [pscustomobject]@{
+                Ok = $false
+                Manual = $manualCheck
+                LocalVersion = $null
+                RemoteVersion = $null
+                IsNewer = $false
+                ReleaseUrl = $null
+                Error = $_.Exception.Message
+            }
+        }
+    })
+
+    $script:UpdateWorker.add_RunWorkerCompleted({
+        param($sender, $eventArgs)
+        $script:UpdateCheckInProgress = $false
+        Update-SettingsControls
+
+        if ($eventArgs.Error) {
+            Write-Log "Ошибка фоновой проверки обновлений: $($eventArgs.Error.Message)"
+            return
+        }
+
+        $result = $eventArgs.Result
+        if (-not $result.Ok) {
+            Write-Log "Проверка обновлений не удалась: $($result.Error)"
+            if ($result.Manual) {
+                Show-TrayNotice 'Zapret Control' 'Не удалось проверить обновления. Проверьте подключение к интернету.'
+            }
+            return
+        }
+
+        if ($result.IsNewer) {
+            $lastNotified = ''
+            if (Test-Path $script:LastNotifiedVersionFile) {
+                $lastNotified = (Get-Content -LiteralPath $script:LastNotifiedVersionFile -Raw -ErrorAction SilentlyContinue).Trim()
+            }
+
+            if ($result.Manual -or $lastNotified -ne $result.RemoteVersion) {
+                if (-not (Test-Path $script:AppDataDir)) {
+                    New-Item -ItemType Directory -Path $script:AppDataDir -Force | Out-Null
+                }
+                [IO.File]::WriteAllText($script:LastNotifiedVersionFile, $result.RemoteVersion, [Text.Encoding]::UTF8)
+                Show-TrayNotice 'Доступно обновление Zapret' ("Установлена версия {0}, доступна {1}. Нажмите на уведомление, чтобы открыть релиз." -f $result.LocalVersion, $result.RemoteVersion) $result.ReleaseUrl
+                Write-Log "Найдена новая версия $($result.RemoteVersion)."
+            } else {
+                Write-Log "Новая версия $($result.RemoteVersion) уже была показана ранее."
+            }
+        } elseif ($result.Manual) {
+            Show-TrayNotice 'Zapret Control' ("Установлена последняя версия {0}." -f $result.LocalVersion)
+            Write-Log 'Обновлений не найдено.'
+        } else {
+            Write-Log "Проверка обновлений завершена. Установлена версия $($result.LocalVersion)."
+        }
+    })
 }
 
 function Open-ServiceMenu {
@@ -654,8 +900,20 @@ $AutoUpdateButton.Add_Click({
             Write-Log 'Автопроверка обновлений включена.'
         }
         Update-SettingsControls
+        if (Test-Path $UpdateFlag) { Start-BackgroundUpdateCheck }
     } catch {
         [System.Windows.MessageBox]::Show($_.Exception.Message, 'Ошибка настройки', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Error) | Out-Null
+    }
+})
+
+$CheckNowButton.Add_Click({ Start-BackgroundUpdateCheck -Manual })
+$StartupButton.Add_Click({
+    try {
+        Set-StartupTask
+        Update-SettingsControls
+    } catch {
+        [System.Windows.MessageBox]::Show($_.Exception.Message, 'Настройка автозапуска', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Error) | Out-Null
+        Write-Log "Не удалось изменить автозапуск: $($_.Exception.Message)"
     }
 })
 
@@ -680,16 +938,68 @@ $NavHome.Add_Click({ $MainScroll.ScrollToVerticalOffset(0) })
 $NavSettings.Add_Click({ $MainScroll.ScrollToVerticalOffset(420) })
 $NavLogs.Add_Click({ $MainScroll.ScrollToVerticalOffset(1200) })
 
-$timer = New-Object System.Windows.Threading.DispatcherTimer
-$timer.Interval = [TimeSpan]::FromSeconds(4)
-$timer.Add_Tick({ Update-Status })
-$timer.Start()
+$script:MainWindow = $window
+Initialize-TrayIcon
+Initialize-UpdateWorker
+
+$window.Add_Closing({
+    param($sender, $eventArgs)
+    if (-not $script:ExitRequested) {
+        $eventArgs.Cancel = $true
+        $sender.Hide()
+        $sender.ShowInTaskbar = $false
+        if (-not $script:TrayCloseHintShown) {
+            $script:TrayCloseHintShown = $true
+            Show-TrayNotice 'Zapret Control работает в фоне' 'Приложение свернуто в системный трей. Для открытия дважды нажмите значок Z.'
+        }
+    }
+})
+
+$window.Add_StateChanged({
+    if ($script:MainWindow.WindowState -eq [System.Windows.WindowState]::Minimized) {
+        $script:MainWindow.Hide()
+        $script:MainWindow.ShowInTaskbar = $false
+    }
+})
+
+$script:StatusTimer = New-Object System.Windows.Threading.DispatcherTimer
+$script:StatusTimer.Interval = [TimeSpan]::FromSeconds(4)
+$script:StatusTimer.Add_Tick({ Update-Status })
+$script:StatusTimer.Start()
+
+$script:UpdateTimer = New-Object System.Windows.Threading.DispatcherTimer
+$script:UpdateTimer.Interval = [TimeSpan]::FromMinutes(30)
+$script:UpdateTimer.Add_Tick({
+    if (Test-Path $UpdateFlag) { Start-BackgroundUpdateCheck }
+})
+$script:UpdateTimer.Start()
 
 Write-Log 'Интерфейс запущен с правами администратора.'
 Write-Log "Найдены стратегии: $($strategies.Count)."
+Write-Log 'Закрытие окна скрывает приложение в системный трей.'
 if ($RootDir -match '[^\u0000-\u007F]') {
     Write-Log 'Внимание: путь установки содержит не-ASCII символы. В README рекомендуется путь без кириллицы.'
 }
 Update-Status
-[void]$window.ShowDialog()
-$timer.Stop()
+
+if ($Background) {
+    $window.Opacity = 0
+    $window.Show()
+    $window.Hide()
+    $window.Opacity = 1
+    $window.ShowInTaskbar = $false
+} else {
+    $window.Show()
+}
+
+if (Test-Path $UpdateFlag) { Start-BackgroundUpdateCheck }
+[System.Windows.Threading.Dispatcher]::Run()
+
+$script:StatusTimer.Stop()
+$script:UpdateTimer.Stop()
+if ($script:NotifyIcon) {
+    $script:NotifyIcon.Visible = $false
+    $script:NotifyIcon.Dispose()
+}
+if ($script:TrayIconImage) { $script:TrayIconImage.Dispose() }
+if ($script:TrayMenu) { $script:TrayMenu.Dispose() }
