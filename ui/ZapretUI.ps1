@@ -36,7 +36,7 @@ Add-Type -AssemblyName WindowsBase
 Add-Type -AssemblyName System.Xaml
 
 if (-not (Test-Path (Join-Path $RootDir 'service.bat'))) {
-    [System.Windows.MessageBox]::Show('Не найден service.bat. Поместите папку ui внутрь папки Zapret.', 'Zapret Control', 'OK', 'Error') | Out-Null
+    [System.Windows.MessageBox]::Show('Не найден service.bat. Поместите папку ui внутрь папки Zapret.', 'Zapret Control', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Error) | Out-Null
     exit 1
 }
 
@@ -516,13 +516,13 @@ $LaunchButton.Add_Click({
         $StrategyHint.Text = 'Команда запуска отправлена. Обновите статус через несколько секунд.'
         Update-Status
     } catch {
-        [System.Windows.MessageBox]::Show($_.Exception.Message, 'Не удалось запустить стратегию', 'OK', 'Error') | Out-Null
+        [System.Windows.MessageBox]::Show($_.Exception.Message, 'Не удалось запустить стратегию', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Error) | Out-Null
         Write-Log "Ошибка запуска: $($_.Exception.Message)"
     }
 })
 
 $StopButton.Add_Click({
-    $answer = [System.Windows.MessageBox]::Show('Остановить службу zapret и все процессы winws/winws2? Подключения, использующие обход, могут прерваться.', 'Остановка Zapret', 'YesNo', 'Warning')
+    $answer = [System.Windows.MessageBox]::Show('Остановить службу zapret и все процессы winws/winws2? Подключения, использующие обход, могут прерваться.', 'Остановка Zapret', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
     if ($answer -ne 'Yes') { return }
     try {
         $service = Get-Service -Name 'zapret' -ErrorAction SilentlyContinue
@@ -531,7 +531,7 @@ $StopButton.Add_Click({
         Write-Log 'Запрошена остановка службы и процессов обхода.'
         Update-Status
     } catch {
-        [System.Windows.MessageBox]::Show($_.Exception.Message, 'Ошибка остановки', 'OK', 'Error') | Out-Null
+        [System.Windows.MessageBox]::Show($_.Exception.Message, 'Ошибка остановки', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Error) | Out-Null
         Write-Log "Ошибка остановки: $($_.Exception.Message)"
     }
 })
@@ -542,14 +542,14 @@ $SaveGameButton.Add_Click({
         Write-Log "Game Filter сохранён: $([string]$GameModeCombo.SelectedValue)."
         Update-SettingsControls
     } catch {
-        [System.Windows.MessageBox]::Show($_.Exception.Message, 'Ошибка настройки', 'OK', 'Error') | Out-Null
+        [System.Windows.MessageBox]::Show($_.Exception.Message, 'Ошибка настройки', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Error) | Out-Null
     }
 })
 
 $IpSetButton.Add_Click({
     try { Switch-IpSetMode; Update-SettingsControls }
     catch {
-        [System.Windows.MessageBox]::Show($_.Exception.Message, 'IPSet Filter', 'OK', 'Warning') | Out-Null
+        [System.Windows.MessageBox]::Show($_.Exception.Message, 'IPSet Filter', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Warning) | Out-Null
         Write-Log "IPSet: $($_.Exception.Message)"
     }
 })
@@ -560,7 +560,7 @@ $SaveYoutubeButton.Add_Click({
         Write-Log "YouTube WS сохранён: $([string]$YoutubeCombo.SelectedValue)."
         Update-SettingsControls
     } catch {
-        [System.Windows.MessageBox]::Show($_.Exception.Message, 'Ошибка настройки', 'OK', 'Error') | Out-Null
+        [System.Windows.MessageBox]::Show($_.Exception.Message, 'Ошибка настройки', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Error) | Out-Null
     }
 })
 
@@ -576,7 +576,7 @@ $AutoUpdateButton.Add_Click({
         }
         Update-SettingsControls
     } catch {
-        [System.Windows.MessageBox]::Show($_.Exception.Message, 'Ошибка настройки', 'OK', 'Error') | Out-Null
+        [System.Windows.MessageBox]::Show($_.Exception.Message, 'Ошибка настройки', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Error) | Out-Null
     }
 })
 
@@ -586,7 +586,7 @@ $DiagnosticsButton.Add_Click({ Open-ServiceMenu 'Открыто меню service
 $TestsButton.Add_Click({
     $testFile = Join-Path $UtilsDir 'test zapret.ps1'
     if (-not (Test-Path -LiteralPath $testFile)) {
-        [System.Windows.MessageBox]::Show('Не найден utils\test zapret.ps1.', 'Тесты', 'OK', 'Warning') | Out-Null
+        [System.Windows.MessageBox]::Show('Не найден utils\test zapret.ps1.', 'Тесты', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Warning) | Out-Null
         return
     }
     $arguments = '-NoExit -NoProfile -ExecutionPolicy Bypass -File "' + $testFile + '"'
